@@ -977,6 +977,33 @@
   </div>
 </div>
 
+<!-- LMS Add Separator Modal -->
+<div class="ws-modal-backdrop" id="lmsSeparatorModal">
+  <div class="ws-modal" style="max-width:440px;">
+    <div class="ws-modal-head">
+      <h3>📑 Add Section Separator</h3>
+      <button type="button" class="ws-icon-btn" style="font-size:1.1rem;" onclick="closeLmsSeparatorModal()">✕</button>
+    </div>
+    <div class="ws-modal-body">
+      <div>
+        <label class="field-label">Separator / Subject Title</label>
+        <input type="text" id="lmsSepTitleInput" placeholder="e.g. Module A: Excel Basics" onkeydown="if(event.key==='Enter'){saveLmsSeparator();}">
+      </div>
+      <div>
+        <label class="field-label">Insert Position</label>
+        <select id="lmsSepPosSel"></select>
+      </div>
+      <label style="display:flex; align-items:center; gap:8px; font-size:0.84rem; font-weight:600; cursor:pointer;">
+        <input type="checkbox" id="lmsSepVisibleChk" checked> Visible in User LMS
+      </label>
+    </div>
+    <div class="ws-modal-foot">
+      <button type="button" class="btn btn-ghost" onclick="closeLmsSeparatorModal()">Cancel</button>
+      <button type="button" class="btn" onclick="saveLmsSeparator()">💾 Add Separator</button>
+    </div>
+  </div>
+</div>
+
 <!-- LMS Add Material Link Modal -->
 <div class="ws-modal-backdrop" id="lmsAddLinkModal">
   <div class="ws-modal" style="max-width:460px;">
@@ -3892,15 +3919,47 @@ function saveLmsSection() {
   showToast('LMS section saved!');
 }
 
+let lmsSepTargetModId = null;
+
 function addLmsSeparator(modId) {
   const mod = subWsData.lmsModules.find(m => m.id === modId);
   if (!mod) return;
-  const title = prompt('Enter Separator / Subject Title (e.g. Module A: Excel Basics):');
-  if (!title || !title.trim()) return;
+  lmsSepTargetModId = modId;
+  document.getElementById('lmsSepTitleInput').value = '';
+  document.getElementById('lmsSepVisibleChk').checked = true;
+  const posSel = document.getElementById('lmsSepPosSel');
+  posSel.innerHTML = `<option value="0">At Top (Before all items)</option>`;
+  (mod.resources || []).forEach((r, idx) => {
+    posSel.innerHTML += `<option value="${idx + 1}">After: ${escapeHtml(r.title)}</option>`;
+  });
+  posSel.value = String((mod.resources || []).length);
+  document.getElementById('lmsSeparatorModal').classList.add('open');
+  setTimeout(() => document.getElementById('lmsSepTitleInput').focus(), 30);
+}
+
+function closeLmsSeparatorModal() {
+  document.getElementById('lmsSeparatorModal').classList.remove('open');
+  lmsSepTargetModId = null;
+}
+
+function saveLmsSeparator() {
+  const mod = subWsData.lmsModules.find(m => m.id === lmsSepTargetModId);
+  if (!mod) return;
+  const title = (document.getElementById('lmsSepTitleInput').value || '').trim();
+  if (!title) { alert('Please enter a Separator / Subject Title.'); return; }
+  const pos = parseInt(document.getElementById('lmsSepPosSel').value, 10);
+  const visible = document.getElementById('lmsSepVisibleChk').checked;
   mod.resources = mod.resources || [];
-  mod.resources.push({ id: 'sep_' + Date.now(), type: 'separator', title: title.trim(), visible: true });
+  const sepObj = { id: 'sep_' + Date.now(), type: 'separator', title, visible };
+  if (!isNaN(pos) && pos >= 0 && pos <= mod.resources.length) {
+    mod.resources.splice(pos, 0, sepObj);
+  } else {
+    mod.resources.push(sepObj);
+  }
+  closeLmsSeparatorModal();
   saveSubWsData();
   renderLmsModules();
+  showToast('Separator added!');
 }
 
 function moveLmsResourceOrder(modId, idx, delta) {
