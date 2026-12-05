@@ -3092,7 +3092,7 @@ function detectFileType(mime, name) {
   const n = String(name || '').toLowerCase();
   if (m.startsWith('image/') || /\.(png|jpe?g|gif|webp|svg)$/.test(n)) return 'image';
   if (m.includes('pdf') || n.endsWith('.pdf')) return 'pdf';
-  if (m.startsWith('video/') || /\.(mp4|mov|webm|mkv)$/.test(n)) return 'video';
+  if (m.startsWith('video/') || /\.(mp4|mov|webm|mkv)$/.test(n) || /youtube\.com|youtu\.be/i.test(n)) return 'video';
   return 'file';
 }
 
