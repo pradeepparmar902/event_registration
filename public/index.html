@@ -2627,21 +2627,21 @@ async function saveSubWsData() {
       await window.db.collection('users').doc(currentUser.uid).set({
         [`subwsdata_${FS_STORE_KEY}`]: JSON.stringify(subWsData)
       }, { merge: true });
-      const ev = store.events[store.activeId];
-      if (ev && ev.generated && ev.slug) {
-        const publicLms = (subWsData.lmsModules || []).map(m => ({
-          id: m.id,
-          title: m.title,
-          access: m.access || 'All Registered',
-          allowedSubWsIds: m.allowedSubWsIds || [],
-          allowedUserIds: m.allowedUserIds || [],
-          resources: (m.resources || []).filter(r => r.visible !== false && !isMasterItemHidden(r.fileId, r.url))
-        }));
-        await window.db.collection('events').doc(ev.slug).set({
+      const publicLms = (subWsData.lmsModules || []).map(m => ({
+        id: m.id,
+        title: m.title,
+        access: m.access || 'All Registered',
+        allowedSubWsIds: m.allowedSubWsIds || [],
+        allowedUserIds: m.allowedUserIds || [],
+        resources: (m.resources || []).filter(r => r.visible !== false && !isMasterItemHidden(r.fileId, r.url))
+      }));
+      const genEvents = Object.values(store.events || {}).filter(e => e && e.generated && e.slug);
+      await Promise.all(genEvents.map(ev =>
+        window.db.collection('events').doc(ev.slug).set({
           lmsModules: publicLms,
           publicNotes: subWsData.publicNotes || []
-        }, { merge: true });
-      }
+        }, { merge: true })
+      ));
     } catch (e) {}
   }
 }
