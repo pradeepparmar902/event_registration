@@ -280,6 +280,7 @@
         <h1 id="evTitle">Student LMS Portal</h1>
         <div class="portal-meta" id="evMeta">Loading program details...</div>
       </div>
+      <div id="portalBrandCenter" style="display:none; align-items:center; justify-content:center; gap:12px; flex:1; min-width:180px;"></div>
       <div id="userBadgeWrap" style="display:none; align-items:center; gap:8px;">
         <span class="pill green" id="userRegPill"></span>
         <button class="btn btn-ghost" onclick="logoutPortal()">Switch User</button>
@@ -483,6 +484,19 @@
       const wsName = eventData.workspaceName || params.get('ws') || '';
       document.getElementById('evTitle').textContent = subName || eventData.formTitle || eventData.name || 'Student LMS Portal';
       document.getElementById('evMeta').textContent = [wsName, eventData.formTitle || eventData.name, eventData.eventDate, eventData.venue].filter(Boolean).join(' • ');
+      const brand = eventData.brandConfig || {};
+      const brandEl = document.getElementById('portalBrandCenter');
+      if (brandEl && (brand.logoDataUrl || brand.trainerName || brand.companyName)) {
+        brandEl.style.display = 'flex';
+        brandEl.innerHTML = `
+          ${brand.logoDataUrl ? `<img src="${esc(brand.logoDataUrl)}" alt="Logo" style="max-height:42px; max-width:130px; object-fit:contain; border-radius:7px; background:rgba(255,255,255,0.94); padding:3px 7px; box-shadow:0 2px 6px rgba(0,0,0,0.15);">` : ''}
+          ${(brand.trainerName || brand.companyName) ? `
+            <div style="text-align:${brand.logoDataUrl ? 'left' : 'center'}; line-height:1.25;">
+              ${brand.trainerName ? `<div style="font-weight:700; font-size:0.98rem; color:#fff;">${esc(brand.trainerName)}</div>` : ''}
+              ${brand.companyName ? `<div style="font-size:0.8rem; color:rgba(224,231,255,0.92);">${esc(brand.companyName)}</div>` : ''}
+            </div>` : ''}
+        `;
+      }
 
       const saved = localStorage.getItem('portal_reg_' + slug);
       if (saved) {

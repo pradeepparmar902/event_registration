@@ -802,6 +802,7 @@
           <div class="studio-muted" id="lmsContextBanner">Viewing: <strong>General</strong></div>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <button type="button" class="btn btn-outline" onclick="openBrandingModal()" style="border-color:#0284c7; color:#0284c7;">🏷 Branding</button>
           <button type="button" class="btn btn-outline" onclick="openCertSettingsModal()" style="border-color:#7c3aed; color:#7c3aed;">🎓 Certificate</button>
           <button type="button" class="btn btn-outline" onclick="openUserLmsPreview()" style="border-color:#059669; color:#059669;">👁 Preview User LMS</button>
           <button type="button" class="btn btn-outline" id="toggleLmsUploadBtn" onclick="toggleLmsUploadCard()">⬆ Upload File / Storage ▾</button>
@@ -1041,6 +1042,42 @@
     <div class="ws-modal-foot">
       <button type="button" class="btn btn-ghost" onclick="closeLmsAddLinkModal()">Cancel</button>
       <button type="button" class="btn" onclick="saveLmsAddLink()">💾 Add to Section</button>
+    </div>
+  </div>
+</div>
+
+<!-- Trainer / Company Branding Modal -->
+<div class="ws-modal-backdrop" id="brandingModal">
+  <div class="ws-modal" style="max-width:560px; border-top-color:#0284c7;">
+    <div class="ws-modal-head">
+      <h3>🏷 Trainer / Company Branding (Student LMS Header)</h3>
+      <button type="button" class="ws-icon-btn" style="font-size:1.1rem;" onclick="document.getElementById('brandingModal').classList.remove('open')">✕</button>
+    </div>
+    <div class="ws-modal-body">
+      <div class="studio-muted" style="font-size:0.82rem; margin-bottom:10px;">Shown in the top header of the Student LMS Portal so learners see your Trainer Name, Company Name, and Logo.</div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
+        <div>
+          <label class="field-label">Trainer Name</label>
+          <input type="text" id="brandTrainerInp" placeholder="e.g. Pradeep Parmar" oninput="renderBrandPreview()">
+        </div>
+        <div>
+          <label class="field-label">Company / Institute Name</label>
+          <input type="text" id="brandCompanyInp" placeholder="e.g. InsideMedia Academy" oninput="renderBrandPreview()">
+        </div>
+      </div>
+      <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+        <div>
+          <label class="field-label">Logo Image (PNG/JPG/SVG)</label>
+          <input type="file" id="brandLogoFile" accept="image/*" onchange="handleBrandLogoUpload(this)" style="width:auto; padding:4px; font-size:0.78rem;">
+        </div>
+        <button type="button" class="btn btn-ghost" style="padding:5px 10px; font-size:0.76rem;" onclick="clearBrandLogo()">Clear Logo</button>
+      </div>
+      <label class="field-label">Header Preview</label>
+      <div id="brandHeaderPreview" style="background:linear-gradient(90deg, #1e1b4b 0%, #312e81 55%, #1d4ed8 100%); color:#fff; padding:12px 16px; border-radius:10px; display:flex; align-items:center; justify-content:center; gap:12px; min-height:56px;"></div>
+    </div>
+    <div class="ws-modal-foot">
+      <button type="button" class="btn btn-ghost" onclick="document.getElementById('brandingModal').classList.remove('open')">Cancel</button>
+      <button type="button" class="btn" style="background:#0284c7;" onclick="saveBrandingSettings()">Save Branding</button>
     </div>
   </div>
 </div>
@@ -2683,6 +2720,14 @@ let subWsData = {
 let attAttendeesCache = [];
 let studioWaEventSource = null;
 
+function defaultBrandConfig() {
+  return {
+    trainerName: '',
+    companyName: '',
+    logoDataUrl: ''
+  };
+}
+
 function defaultCertConfig() {
   return {
     enabled: false,
@@ -2714,7 +2759,8 @@ function defaultSubWsData() {
     ],
     privateNotes: [],
     publicNotes: [],
-    certConfig: defaultCertConfig()
+    certConfig: defaultCertConfig(),
+    brandConfig: defaultBrandConfig()
   };
 }
 
@@ -2731,7 +2777,8 @@ function loadSubWsData() {
         attendanceSessions: Array.isArray(parsed.attendanceSessions) && parsed.attendanceSessions.length ? parsed.attendanceSessions : def.attendanceSessions,
         privateNotes: Array.isArray(parsed.privateNotes) ? parsed.privateNotes : [],
         publicNotes: Array.isArray(parsed.publicNotes) ? parsed.publicNotes : [],
-        certConfig: parsed.certConfig ? { ...defaultCertConfig(), ...parsed.certConfig, vars: { ...defaultCertConfig().vars, ...(parsed.certConfig.vars || {}) } } : defaultCertConfig()
+        certConfig: parsed.certConfig ? { ...defaultCertConfig(), ...parsed.certConfig, vars: { ...defaultCertConfig().vars, ...(parsed.certConfig.vars || {}) } } : defaultCertConfig(),
+        brandConfig: parsed.brandConfig ? { ...defaultBrandConfig(), ...parsed.brandConfig } : defaultBrandConfig()
       };
       return;
     }
@@ -2764,7 +2811,8 @@ async function saveSubWsData() {
           subWorkspaceName: sub ? sub.name : '',
           lmsModules: publicLms,
           publicNotes: subWsData.publicNotes || [],
-          certConfig: subWsData.certConfig || defaultCertConfig()
+          certConfig: subWsData.certConfig || defaultCertConfig(),
+          brandConfig: subWsData.brandConfig || defaultBrandConfig()
         }, { merge: true })
       ));
     } catch (e) {}
@@ -4150,6 +4198,63 @@ function saveCertSettings() {
   saveSubWsData();
   document.getElementById('certSettingsModal').classList.remove('open');
   showToast('Certificate settings saved!');
+}
+
+let tempBrandConfig = null;
+function openBrandingModal() {
+  const base = subWsData.brandConfig || defaultBrandConfig();
+  tempBrandConfig = { ...defaultBrandConfig(), ...base };
+  document.getElementById('brandTrainerInp').value = tempBrandConfig.trainerName || '';
+  document.getElementById('brandCompanyInp').value = tempBrandConfig.companyName || '';
+  const fInp = document.getElementById('brandLogoFile');
+  if (fInp) fInp.value = '';
+  renderBrandPreview();
+  document.getElementById('brandingModal').classList.add('open');
+}
+
+function handleBrandLogoUpload(input) {
+  const f = input.files && input.files[0];
+  if (!f || !tempBrandConfig) return;
+  resizeImageToDataUrl(f, 240, 80, dataUrl => {
+    tempBrandConfig.logoDataUrl = dataUrl;
+    renderBrandPreview();
+  });
+}
+
+function clearBrandLogo() {
+  if (!tempBrandConfig) return;
+  tempBrandConfig.logoDataUrl = '';
+  const fInp = document.getElementById('brandLogoFile');
+  if (fInp) fInp.value = '';
+  renderBrandPreview();
+}
+
+function renderBrandPreview() {
+  const box = document.getElementById('brandHeaderPreview');
+  if (!box || !tempBrandConfig) return;
+  const trainer = document.getElementById('brandTrainerInp').value.trim();
+  const company = document.getElementById('brandCompanyInp').value.trim();
+  const logo = tempBrandConfig.logoDataUrl || '';
+  if (!logo && !trainer && !company) {
+    box.innerHTML = '<span style="font-size:0.8rem; color:rgba(224,231,255,0.75);">No branding configured yet — enter Trainer/Company name or upload a Logo.</span>';
+    return;
+  }
+  box.innerHTML = `
+    ${logo ? `<img src="${logo}" alt="Logo" style="max-height:38px; max-width:120px; object-fit:contain; border-radius:6px; background:rgba(255,255,255,0.92); padding:3px 6px;">` : ''}
+    <div style="text-align:${logo ? 'left' : 'center'}; line-height:1.25;">
+      ${trainer ? `<div style="font-weight:700; font-size:0.94rem; color:#fff;">${escapeHtml(trainer)}</div>` : ''}
+      ${company ? `<div style="font-size:0.78rem; color:rgba(224,231,255,0.9);">${escapeHtml(company)}</div>` : ''}
+    </div>`;
+}
+
+function saveBrandingSettings() {
+  if (!tempBrandConfig) return;
+  tempBrandConfig.trainerName = document.getElementById('brandTrainerInp').value.trim();
+  tempBrandConfig.companyName = document.getElementById('brandCompanyInp').value.trim();
+  subWsData.brandConfig = tempBrandConfig;
+  saveSubWsData();
+  document.getElementById('brandingModal').classList.remove('open');
+  showToast('Trainer & Company branding saved!');
 }
 
 function deleteLmsModule(modId) {
