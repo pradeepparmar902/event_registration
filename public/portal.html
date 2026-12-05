@@ -35,7 +35,7 @@
       box-shadow: 0 4px 20px rgba(30,27,75,0.18);
     }
     .portal-header-inner {
-      max-width: 1120px;
+      max-width: 1440px;
       margin: 0 auto;
       display: flex;
       justify-content: space-between;
@@ -49,7 +49,7 @@
       font-size: 1.35rem;
     }
     .portal-meta { font-size: 0.84rem; color: rgba(224,231,255,0.88); margin-top: 3px; }
-    .container { max-width: 1120px; margin: 22px auto 0; padding: 0 16px; }
+    .container { max-width: 1440px; margin: 20px auto 0; padding: 0 20px; }
     .card {
       background: var(--card);
       border: 1px solid var(--line);
@@ -194,8 +194,8 @@
     }
     .player-grid {
       display: grid;
-      grid-template-columns: 1fr 310px;
-      min-height: 460px;
+      grid-template-columns: 1fr 340px;
+      min-height: calc(100vh - 210px);
     }
     @media (max-width: 860px) {
       .player-grid { grid-template-columns: 1fr; }
@@ -210,7 +210,8 @@
     .player-viewport {
       background: #0f172a;
       border-radius: 12px;
-      min-height: 340px;
+      flex: 1;
+      min-height: 440px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -222,7 +223,7 @@
       background: #fff;
       display: flex;
       flex-direction: column;
-      max-height: 560px;
+      max-height: calc(100vh - 210px);
       overflow-y: auto;
     }
     @media (max-width: 860px) {
@@ -586,9 +587,16 @@
                   <span class="pill" style="margin-right:6px;">${cur ? esc((cur.type || 'link').toUpperCase()) : 'EMPTY'}</span>
                   <strong style="font-size:1rem;">${cur ? esc(cur.title) : 'No material selected'}</strong>
                 </div>
-                ${cur ? `<a href="${esc(cur.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="padding:5px 10px; font-size:0.78rem;">↗ Open in New Tab</a>` : ''}
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  ${cur ? `<button type="button" class="btn btn-outline" style="padding:5px 10px; font-size:0.78rem;" onclick="togglePlayerFullscreen()">⛶ Fullscreen</button>` : ''}
+                  ${cur ? `<a href="${esc(cur.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="padding:5px 10px; font-size:0.78rem;">↗ Open in New Tab</a>` : ''}
+                </div>
               </div>
-              <div class="player-viewport">${buildEmbedHtml(cur)}</div>
+              <div class="player-viewport" id="playerViewport">${buildEmbedHtml(cur)}</div>
+              <div style="display:flex; justify-content:space-between; align-items:center; padding-top:4px;">
+                <button type="button" class="btn btn-outline" style="padding:6px 12px; font-size:0.8rem;" onclick="stepLesson(-1)">← Previous</button>
+                <button type="button" class="btn" style="padding:6px 14px; font-size:0.8rem;" onclick="stepLesson(1)">Next Material →</button>
+              </div>
             </div>
 
             <aside class="player-sidebar">
@@ -610,6 +618,26 @@
             </aside>
           </div>
         </div>`;
+    }
+
+    function togglePlayerFullscreen() {
+      const vp = document.getElementById('playerViewport');
+      if (!vp) return;
+      if (!document.fullscreenElement) {
+        vp.requestFullscreen?.().catch(() => {});
+      } else {
+        document.exitFullscreen?.().catch(() => {});
+      }
+    }
+
+    function stepLesson(delta) {
+      const mods = Array.isArray(eventData.lmsModules) ? eventData.lmsModules : [];
+      const mod = mods.find(m => m.id === activeModId);
+      const resources = mod ? (mod.resources || []).filter(r => r.visible !== false) : [];
+      if (!resources.length) return;
+      const idx = resources.findIndex(r => r.id === activeResId);
+      const nextIdx = Math.max(0, Math.min(resources.length - 1, (idx === -1 ? 0 : idx) + delta));
+      selectLesson(resources[nextIdx].id);
     }
 
     init();

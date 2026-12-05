@@ -802,6 +802,7 @@
           <div class="studio-muted" id="lmsContextBanner">Viewing: <strong>General</strong></div>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <a id="lmsLivePortalBtn" href="#" target="_blank" class="btn btn-outline" style="display:none; text-decoration:none; border-color:#0284c7; color:#0284c7;">↗ Live Student Portal</a>
           <button type="button" class="btn btn-outline" onclick="openUserLmsPreview()" style="border-color:#059669; color:#059669;">👁 Preview User LMS</button>
           <button type="button" class="btn btn-outline" id="toggleLmsUploadBtn" onclick="toggleLmsUploadCard()">⬆ Upload File / Storage ▾</button>
           <button type="button" class="btn" id="lmsAddModBtn" onclick="addLmsModule()">+ Add Module / Day</button>
@@ -3009,6 +3010,16 @@ function renderLmsNavPills() {
   }
   if (addModBtn) {
     addModBtn.style.display = activeLmsScope === 'master' ? 'none' : 'inline-flex';
+  }
+  const liveBtn = document.getElementById('lmsLivePortalBtn');
+  if (liveBtn) {
+    const pUrl = getLivePortalUrl();
+    if (pUrl) {
+      liveBtn.href = pUrl;
+      liveBtn.style.display = 'inline-flex';
+    } else {
+      liveBtn.style.display = 'none';
+    }
   }
 
   let html = `<button type="button" class="mod-tab ${activeLmsScope === 'master' ? 'active' : ''}" onclick="switchLmsScope('master')" style="${activeLmsScope === 'master' ? 'background:var(--grad-success);' : ''}">🌐 Master LMS (All)</button>`;
