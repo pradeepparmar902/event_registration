@@ -2671,7 +2671,7 @@ function switchModuleTab(tab) {
   });
   if (tab === 'registrations') refreshRegistrationsTab();
   if (tab === 'whatsapp') { checkStudioWaStatus(); renderWaTemplates(); }
-  if (tab === 'lms') { renderLmsNavPills(); renderMasterLms(); renderLmsModules(); }
+  if (tab === 'lms') { renderLmsNavPills(); renderMasterLms(); renderLmsModules(); saveSubWsData(); }
   if (tab === 'attendance') { populateAttSessions(); loadAttendanceAttendees(); }
   if (tab === 'notes') renderSubWsNotes();
   renderWorkspaceSelect();
