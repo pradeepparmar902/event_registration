@@ -581,7 +581,11 @@
         return `<img src="${esc(getDriveImg(url))}" style="max-width:100%; max-height:420px; object-fit:contain;">`;
       }
       if (isDirectVid) {
-        return `<video id="portalVideoEl" controls autoplay style="width:100%; max-height:440px; background:#000;" src="${esc(url)}" onloadedmetadata="if(${sec}>0){this.currentTime=${sec};}"></video>`;
+        return `<video id="portalVideoEl" controls style="width:100%; max-height:440px; background:#000;" src="${esc(url)}" onloadedmetadata="if(${sec}>0){this.currentTime=${sec};}" ontimeupdate="syncVideoTimeToInput(this)"></video>`;
+      }
+      if (dm && r.type === 'video') {
+        const directDriveVid = `https://drive.google.com/uc?export=download&id=${esc(dm[1])}`;
+        return `<video id="portalVideoEl" controls style="width:100%; max-height:440px; background:#000;" src="${directDriveVid}" onloadedmetadata="if(${sec}>0){this.currentTime=${sec};}" ontimeupdate="syncVideoTimeToInput(this)" onerror="fallbackDriveIframe('${esc(dm[1])}', ${sec})"></video>`;
       }
       if (dm) {
         const tParam = sec > 0 ? `?t=${sec}` : '';
@@ -596,6 +600,29 @@
         <div style="font-weight:600; margin-bottom:12px;">${esc(r.title)}</div>
         <a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="btn">↗ Open Resource</a>
       </div>`;
+    }
+
+    function fallbackDriveIframe(fileId, sec) {
+      const vp = document.getElementById('playerViewport');
+      if (!vp) return;
+      const tParam = sec > 0 ? `?t=${sec}` : '';
+      vp.innerHTML = `<iframe id="portalDriveFrame" src="https://drive.google.com/file/d/${esc(fileId)}/preview${tParam}" style="width:100%; height:440px; border:none;" allow="autoplay"></iframe>`;
+    }
+
+    function syncVideoTimeToInput(vid) {
+      const inp = document.getElementById('bmTimeInp');
+      if (inp && document.activeElement !== inp && !vid.paused) {
+        inp.value = formatSeconds(vid.currentTime);
+      }
+    }
+
+    function pauseVideoForNote() {
+      const vid = document.getElementById('portalVideoEl');
+      if (vid && !vid.paused) {
+        vid.pause();
+        const inp = document.getElementById('bmTimeInp');
+        if (inp) inp.value = formatSeconds(vid.currentTime);
+      }
     }
 
     function renderCoursePlayer() {
@@ -669,6 +696,7 @@
             </aside>
           </div>
         </div>`;
+      if (cur) renderBookmarksListOnly(mod.id, cur);
     }
 
     function parseTimeToSeconds(str) {
@@ -690,11 +718,13 @@
       return h > 0 ? `${h}:${pad(m)}:${pad(rem)}` : `${m}:${pad(rem)}`;
     }
 
-    function buildBookmarksBoxHtml(modId, cur) {
-      const key = getLessonKey(modId, cur.id);
+    function renderBookmarksListOnly(modId, resObj) {
+      const wrap = document.getElementById('bmListWrap');
+      if (!wrap || !resObj) return;
+      const key = getLessonKey(modId, resObj.id);
       const items = Array.isArray(notesMap[key]) ? notesMap[key] : [];
-      const dm = String(cur.url || '').match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
-      const listHtml = items.length ? items.map(it => {
+      const dm = String(resObj.url || '').match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+      wrap.innerHTML = items.length ? items.map(it => {
         const jumpDrive = dm ? `https://drive.google.com/file/d/${esc(dm[1])}/view?t=${it.seconds}s` : '';
         return `<div class="bm-item">
           <div style="display:flex; align-items:flex-start; gap:8px; flex:1; min-width:0;">
@@ -708,26 +738,37 @@
           <button type="button" style="border:none; background:none; color:#94a3b8; cursor:pointer; font-size:0.9rem;" onclick="deleteBookmarkOrNote('${esc(it.id)}')" title="Delete">✕</button>
         </div>`;
       }).join('') : '<div style="font-size:0.8rem; color:var(--muted); margin-top:8px;">No bookmarks or notes saved for this screen yet.</div>';
+    }
 
+    function buildBookmarksBoxHtml(modId, cur) {
       return `<div class="bm-box">
         <div style="font-weight:700; font-size:0.9rem; margin-bottom:8px;">🔖 Bookmarks &amp; Personal Notes</div>
         <div class="bm-bar">
-          <input type="text" id="bmTimeInp" placeholder="Time (e.g. 0:15)" style="width:115px;" title="Video timestamp (auto-filled for MP4, or enter mm:ss from player)">
-          <input type="text" id="bmTextInp" placeholder="Write a bookmark label or note for this screen..." style="flex:1; min-width:200px;">
+          <input type="text" id="bmTimeInp" placeholder="Time (e.g. 0:15)" style="width:115px;" title="Auto-filled for video, or enter mm:ss">
+          <input type="text" id="bmTextInp" placeholder="Write a bookmark label or note for this screen..." style="flex:1; min-width:200px;" onfocus="pauseVideoForNote()">
           <button type="button" class="btn btn-outline" style="padding:7px 12px; font-size:0.8rem;" onclick="addBookmarkOrNote('bookmark')">🔖 Bookmark</button>
           <button type="button" class="btn" style="padding:7px 12px; font-size:0.8rem;" onclick="addBookmarkOrNote('note')">📝 Save Note</button>
         </div>
-        <div class="bm-list">${listHtml}</div>
+        <div class="bm-list" id="bmListWrap"></div>
       </div>`;
+    }
+
+    function getCurrentResObj() {
+      const mods = Array.isArray(eventData.lmsModules) ? eventData.lmsModules : [];
+      const mod = mods.find(m => m.id === activeModId);
+      const resources = mod ? (mod.resources || []).filter(r => r.visible !== false) : [];
+      return resources.find(r => r.id === activeResId) || resources[0] || null;
     }
 
     function addBookmarkOrNote(kind) {
       if (!activeModId || !activeResId) return;
+      const vid = document.getElementById('portalVideoEl');
+      if (vid && !vid.paused) vid.pause();
+
       const timeInp = document.getElementById('bmTimeInp');
       const textInp = document.getElementById('bmTextInp');
-      const vid = document.getElementById('portalVideoEl');
       let sec = parseTimeToSeconds(timeInp ? timeInp.value : '');
-      if (!timeInp.value.trim() && vid && !isNaN(vid.currentTime)) {
+      if ((!timeInp || !timeInp.value.trim()) && vid && !isNaN(vid.currentTime)) {
         sec = Math.floor(vid.currentTime);
       }
       const text = (textInp ? textInp.value : '').trim() || (kind === 'bookmark' ? `Bookmarked at ${formatSeconds(sec)}` : '');
@@ -747,7 +788,9 @@
       });
       notesMap[key].sort((a, b) => a.seconds - b.seconds);
       saveNotesMap();
-      renderCoursePlayer();
+      if (textInp) textInp.value = '';
+      // Update ONLY the bookmarks list so the video stays paused on the current screen!
+      renderBookmarksListOnly(activeModId, getCurrentResObj());
     }
 
     function jumpToTimestamp(seconds) {
@@ -759,7 +802,9 @@
         vid.play().catch(() => {});
         return;
       }
-      renderCoursePlayer();
+      const vp = document.getElementById('playerViewport');
+      const cur = getCurrentResObj();
+      if (vp && cur) vp.innerHTML = buildEmbedHtml(cur, sec);
     }
 
     function deleteBookmarkOrNote(itemId) {
@@ -767,7 +812,7 @@
       const key = getLessonKey(activeModId, activeResId);
       notesMap[key] = (notesMap[key] || []).filter(x => x.id !== itemId);
       saveNotesMap();
-      renderCoursePlayer();
+      renderBookmarksListOnly(activeModId, getCurrentResObj());
     }
 
     function togglePlayerFullscreen() {
