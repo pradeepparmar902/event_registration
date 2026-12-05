@@ -1481,6 +1481,8 @@ updateActiveStoreKeys();
 let store = { events:{}, order:[], activeId:null };
 let fields = [];
 let qrObj = null;
+let activeModuleTab = 'form';
+let activeLmsScope = 'sub';
 
 function renderWorkspaceSelect() {
   ensureWorkspacesStructure();
@@ -2511,7 +2513,6 @@ wireLiveSync();
 updateVariablePanel();
 
 /* ── Sub-Workspace Module Tabs & Trainer Studio Logic ── */
-let activeModuleTab = 'form';
 let subWsData = {
   lmsModules: [],
   waTemplates: [],
@@ -2930,8 +2931,6 @@ async function uploadLmsFile() {
     btn.textContent = '⬆ Upload to LMS';
   }
 }
-
-let activeLmsScope = 'sub';
 
 function renderLmsNavPills() {
   const pillsEl = document.getElementById('lmsNavPills');
