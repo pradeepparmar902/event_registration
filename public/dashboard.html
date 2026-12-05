@@ -7,12 +7,12 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
         :root {
-            --bg: #f8fafc;
+            --bg: #f1f5f9;
             --card: #ffffff;
             --text: #0f172a;
             --muted: #64748b;
-            --emerald: #2563eb;
-            --emerald-hover: #1d4ed8;
+            --emerald: #4f46e5;
+            --emerald-hover: #4338ca;
             --line: #e2e8f0;
         }
         * { box-sizing: border-box; }
@@ -26,17 +26,28 @@
         .header {
             display: flex;
             justify-content: space-between;
-            align-items: flex-start;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
             margin-bottom: 16px;
+            background: linear-gradient(90deg, #1e1b4b 0%, #312e81 55%, #1d4ed8 100%);
+            color: #ffffff;
+            padding: 16px 20px;
+            border-radius: 14px;
+            box-shadow: 0 6px 20px rgba(30,27,75,0.16);
         }
-        .header h1 { margin: 0; font-size: 1.5rem; }
+        .header h1 { margin: 0; font-size: 1.35rem; color: #ffffff; }
+        .header #eventMeta { color: rgba(224,231,255,0.85) !important; }
+        .header .btn-ghost { background: rgba(255,255,255,0.14); color: #ffffff; border-color: rgba(255,255,255,0.25); }
+        .header .btn-ghost:hover { background: rgba(255,255,255,0.24); color: #ffffff; }
+        .header .btn-outline { background: rgba(255,255,255,0.95); color: #312e81; border-color: transparent; font-weight: 600; }
         .header-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
         .btn {
-            background: var(--emerald);
+            background: linear-gradient(135deg, #4f46e5 0%, #2563eb 100%);
             color: white;
             border: none;
             padding: 8px 14px;
-            border-radius: 6px;
+            border-radius: 8px;
             cursor: pointer;
             font-weight: 500;
             font-size: 0.85rem;
@@ -44,8 +55,9 @@
             display: inline-flex;
             align-items: center;
             gap: 5px;
+            transition: transform 0.14s ease, box-shadow 0.14s ease;
         }
-        .btn:hover { background: var(--emerald-hover); }
+        .btn:hover { background: linear-gradient(135deg, #4338ca 0%, #1d4ed8 100%); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(79,70,229,0.25); }
         .btn-outline { background: white; color: var(--emerald); border: 1px solid var(--emerald); }
         .btn-outline:hover { background: #eff6ff; }
         .btn-ghost { background: white; color: var(--muted); border: 1px solid var(--line); }
