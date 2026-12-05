@@ -3784,6 +3784,17 @@ function renderLmsModules() {
       }).join('') : '<div class="studio-muted">No materials added yet.</div>'}
     </div>
   `; }).join('');
+  if (subWsData.certConfig && subWsData.certConfig.enabled) {
+    list.innerHTML += `
+      <div class="lms-mod" style="background:linear-gradient(135deg, #f5f3ff 0%, #eef2ff 100%); border-color:#c4b5fd; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <div>
+          <strong>🎓 Certificate of Completion</strong>
+          <span class="badge-pill green" style="margin-left:6px;">Unlocks at 100% Completion</span>
+          <div class="studio-muted" style="font-size:0.78rem; margin-top:3px;">Appears as the final item in the last section of User LMS (locked until all lessons are completed).</div>
+        </div>
+        <button type="button" class="btn btn-outline" style="border-color:#7c3aed; color:#7c3aed; padding:5px 12px; font-size:0.78rem;" onclick="openCertSettingsModal()">⚙ Configure Certificate</button>
+      </div>`;
+  }
 }
 
 let editingLmsSectionId = null;

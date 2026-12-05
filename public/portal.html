@@ -724,13 +724,23 @@
       const mod = mods.find(m => m.id === activeModId);
       if (!mod) { backToCourses(); return; }
 
+      const isLastUnlockedMod = (() => {
+        const unlockedMods = mods.filter(m => canAccessModule(m));
+        return unlockedMods.length > 0 && unlockedMods[unlockedMods.length - 1].id === mod.id;
+      })();
+      const certEnabled = !!(eventData && eventData.certConfig && eventData.certConfig.enabled);
+      const showCertRow = certEnabled && isLastUnlockedMod;
+      const overall = getOverallLmsProgress();
+      const certUnlocked = overall.total > 0 && overall.done === overall.total;
+      const isCertSelected = showCertRow && activeResId === '__certificate__';
+
       const allVisible = (mod.resources || []).filter(r => r.visible !== false);
       const resources = allVisible.filter(r => r.type !== 'separator');
       const total = resources.length;
       const done = resources.filter(r => viewedMap[getLessonKey(mod.id, r.id)]).length;
       const pct = total ? Math.round((done / total) * 100) : 0;
       const isCompleted = total > 0 && done === total;
-      const cur = resources.find(r => r.id === activeResId) || resources[0] || null;
+      const cur = isCertSelected ? null : (resources.find(r => r.id === activeResId) || resources[0] || null);
       renderCertBanner();
 
       wrap.innerHTML = `
@@ -751,6 +761,34 @@
 
           <div class="player-grid">
             <div class="player-stage">
+              ${isCertSelected ? `
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                  <div>
+                    <span class="pill ${certUnlocked ? 'green' : 'amber'}" style="margin-right:6px;">${certUnlocked ? '🎓 CERTIFICATE' : '🔒 LOCKED'}</span>
+                    <strong style="font-size:1rem;">Certificate of Completion</strong>
+                  </div>
+                </div>
+                <div class="player-viewport" id="playerViewport" style="background:${certUnlocked ? 'linear-gradient(135deg, #eef2ff 0%, #ecfdf5 100%)' : '#0f172a'}; padding:28px;">
+                  ${certUnlocked ? `
+                    <div style="text-align:center; max-width:460px;">
+                      <div style="font-size:2.8rem; margin-bottom:8px;">🎓</div>
+                      <h2 style="margin:0 0 8px; color:#1e1b4b;">Congratulations, ${esc(getAttendeeName())}!</h2>
+                      <p style="font-size:0.88rem; color:#334155; margin:0 0 18px;">You have completed all ${overall.total} course lessons. Your personalized PDF Certificate is ready to download.</p>
+                      <button type="button" class="btn" style="background:linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%); padding:12px 22px; font-size:0.95rem;" onclick="downloadCertificatePdf(this)">⬇ Download Certificate (PDF)</button>
+                    </div>
+                  ` : `
+                    <div style="text-align:center; color:#cbd5e1; max-width:420px;">
+                      <div style="font-size:2.4rem; margin-bottom:10px;">🔒</div>
+                      <div style="font-weight:700; font-size:1rem; color:#fff; margin-bottom:8px;">Certificate Locked</div>
+                      <div style="font-size:0.86rem; line-height:1.5;">Complete all lessons across your unlocked sections (currently <strong>${overall.done} / ${overall.total}</strong> completed) to unlock and download your PDF certificate.</div>
+                    </div>
+                  `}
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; padding-top:4px;">
+                  <button type="button" class="btn btn-outline" style="padding:6px 12px; font-size:0.8rem;" onclick="selectLesson('${resources.length ? esc(resources[resources.length - 1].id) : ''}')">← Back to Last Lesson</button>
+                  <span></span>
+                </div>
+              ` : `
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                 <div>
                   <span class="pill" style="margin-right:6px;">${cur ? esc((cur.type || 'link').toUpperCase()) : 'EMPTY'}</span>
@@ -770,6 +808,7 @@
                 <button type="button" class="btn" style="padding:6px 14px; font-size:0.8rem;" onclick="stepLesson(1)">Next Material →</button>
               </div>
               ${cur ? buildBookmarksBoxHtml(mod.id, cur) : ''}
+              `}
             </div>
 
             <aside class="player-sidebar">
@@ -778,6 +817,15 @@
                 <span class="pill ${isCompleted ? 'green' : ''}">${isCompleted ? '✅ Completed' : `${done}/${total}`}</span>
               </div>
               ${buildSidebarContentHtml(mod, allVisible, cur)}
+              ${showCertRow ? `
+                <div class="lesson-row ${isCertSelected ? 'active' : ''}" onclick="selectCertificateRow()" style="background:${isCertSelected ? '#eef2ff' : (certUnlocked ? '#f0fdf4' : '#f8fafc')}; border-top:1px solid #e2e8f0;">
+                  <div style="min-width:0;">
+                    <div style="font-size:0.84rem; font-weight:700; color:${certUnlocked ? '#15803d' : '#64748b'};">🎓 Certificate of Completion</div>
+                    <div style="font-size:0.72rem; color:var(--muted); margin-top:2px;">${certUnlocked ? 'Ready to download (PDF)' : `Locked (${overall.done}/${overall.total} completed)`}</div>
+                  </div>
+                  <span class="lesson-check ${certUnlocked ? 'done' : ''}" style="${certUnlocked ? '' : 'border-color:#cbd5e1; color:#64748b; background:#f1f5f9;'}">${certUnlocked ? '✓' : '🔒'}</span>
+                </div>
+              ` : ''}
             </aside>
           </div>
         </div>`;
@@ -1037,19 +1085,29 @@
       return (fullSplit || (nameKey ? raw[nameKey] : '') || 'Learner').trim();
     }
 
-    function renderCertBanner() {
-      const wrap = document.getElementById('certBannerWrap');
-      if (!wrap) return;
-      const cfg = eventData && eventData.certConfig;
-      if (!cfg || !cfg.enabled) { wrap.innerHTML = ''; return; }
-
-      const mods = (Array.isArray(eventData.lmsModules) ? eventData.lmsModules : []).filter(m => canAccessModule(m));
+    function getOverallLmsProgress() {
+      const mods = (Array.isArray(eventData && eventData.lmsModules) ? eventData.lmsModules : []).filter(m => canAccessModule(m));
       let total = 0, done = 0;
       mods.forEach(m => {
         const res = (m.resources || []).filter(r => r.visible !== false && r.type !== 'separator');
         total += res.length;
         done += res.filter(r => viewedMap[getLessonKey(m.id, r.id)]).length;
       });
+      return { total, done };
+    }
+
+    function selectCertificateRow() {
+      activeResId = '__certificate__';
+      activeSeekSec = 0;
+      renderCoursePlayer();
+    }
+
+    function renderCertBanner() {
+      const wrap = document.getElementById('certBannerWrap');
+      if (!wrap) return;
+      const cfg = eventData && eventData.certConfig;
+      if (!cfg || !cfg.enabled) { wrap.innerHTML = ''; return; }
+      const { total, done } = getOverallLmsProgress();
       if (total === 0 || done < total) {
         wrap.innerHTML = '';
         return;
@@ -1176,6 +1234,11 @@
       if (idx !== -1 && idx + 1 < resources.length) {
         activeResId = resources[idx + 1].id;
         activeSeekSec = 0;
+      } else if (eventData && eventData.certConfig && eventData.certConfig.enabled) {
+        const unlockedMods = mods.filter(m => canAccessModule(m));
+        if (unlockedMods.length && unlockedMods[unlockedMods.length - 1].id === modId) {
+          activeResId = '__certificate__';
+        }
       }
       renderCoursePlayer();
     }
