@@ -31,11 +31,11 @@
     .portal-header {
       background: var(--header-grad);
       color: #fff;
-      padding: 22px 20px;
+      padding: 18px 20px;
       box-shadow: 0 4px 20px rgba(30,27,75,0.18);
     }
     .portal-header-inner {
-      max-width: 900px;
+      max-width: 1120px;
       margin: 0 auto;
       display: flex;
       justify-content: space-between;
@@ -46,10 +46,10 @@
     .portal-header h1 {
       margin: 0;
       font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-      font-size: 1.4rem;
+      font-size: 1.35rem;
     }
-    .portal-meta { font-size: 0.85rem; color: rgba(224,231,255,0.88); margin-top: 4px; }
-    .container { max-width: 900px; margin: 22px auto 0; padding: 0 16px; }
+    .portal-meta { font-size: 0.84rem; color: rgba(224,231,255,0.88); margin-top: 3px; }
+    .container { max-width: 1120px; margin: 22px auto 0; padding: 0 16px; }
     .card {
       background: var(--card);
       border: 1px solid var(--line);
@@ -79,16 +79,17 @@
       background: var(--primary-grad);
       color: #fff;
       border: none;
-      padding: 10px 18px;
+      padding: 9px 16px;
       border-radius: 8px;
       font-weight: 600;
-      font-size: 0.9rem;
+      font-size: 0.86rem;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       gap: 6px;
       text-decoration: none;
     }
+    .btn-outline { background: #fff; color: var(--primary); border: 1px solid var(--primary); }
     .btn-ghost {
       background: rgba(255,255,255,0.15);
       color: #fff;
@@ -100,7 +101,7 @@
       display: inline-block;
       padding: 3px 9px;
       border-radius: 999px;
-      font-size: 0.74rem;
+      font-size: 0.72rem;
       font-weight: 600;
       background: #eff6ff;
       color: #1d4ed8;
@@ -117,55 +118,145 @@
       font-size: 0.88rem;
       white-space: pre-wrap;
     }
-    .res-item {
+
+    /* ── Screen 1: Course Cards Grid (Image 1) ── */
+    .course-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 18px;
+    }
+    .course-card {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 4px 16px rgba(15,23,42,0.06);
+      display: flex;
+      flex-direction: column;
+      cursor: pointer;
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+    .course-card:hover { transform: translateY(-3px); box-shadow: 0 12px 28px rgba(15,23,42,0.12); }
+    .course-card.locked { opacity: 0.72; cursor: not-allowed; }
+    .course-card.locked:hover { transform: none; }
+    .course-banner {
+      background: linear-gradient(135deg, #0f172a 0%, #312e81 55%, #4c1d95 100%);
+      color: #fff;
+      padding: 18px;
+      min-height: 124px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+    }
+    .course-banner-tag {
+      display: inline-block;
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      background: rgba(255,255,255,0.16);
+      border: 1px solid rgba(255,255,255,0.22);
+      padding: 3px 8px;
+      border-radius: 999px;
+      width: fit-content;
+    }
+    .course-banner h3 {
+      margin: 10px 0 0;
+      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+      font-size: 1.15rem;
+      line-height: 1.3;
+    }
+    .course-body { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; flex: 1; justify-content: space-between; }
+    .prog-track { width: 100%; height: 7px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+    .prog-fill { height: 100%; background: linear-gradient(90deg, #4f46e5, #10b981); border-radius: 999px; transition: width 0.25s ease; }
+
+    /* ── Screen 2: Course Player (Image 2) ── */
+    .player-shell {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 8px 28px rgba(15,23,42,0.08);
+    }
+    .player-top {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--line);
+      background: #fff;
+    }
+    .player-top-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .player-grid {
+      display: grid;
+      grid-template-columns: 1fr 310px;
+      min-height: 460px;
+    }
+    @media (max-width: 860px) {
+      .player-grid { grid-template-columns: 1fr; }
+    }
+    .player-stage {
+      padding: 20px;
+      background: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .player-viewport {
+      background: #0f172a;
+      border-radius: 12px;
+      min-height: 340px;
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 10px 12px;
-      border: 1px solid var(--line);
-      border-radius: 10px;
-      margin-top: 8px;
-      background: #f8fafc;
-      flex-wrap: wrap;
-    }
-    .res-thumb {
-      width: 48px;
-      height: 48px;
-      object-fit: cover;
-      border-radius: 8px;
-      border: 1px solid var(--line);
-      cursor: pointer;
-    }
-    .modal-backdrop {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background: rgba(15,23,42,0.55);
-      backdrop-filter: blur(4px);
-      z-index: 999;
-      align-items: center;
       justify-content: center;
-      padding: 16px;
-    }
-    .modal-backdrop.open { display: flex; }
-    .modal {
-      background: #fff;
-      border-radius: 14px;
-      max-width: 720px;
-      width: 100%;
       overflow: hidden;
-      box-shadow: 0 24px 48px rgba(15,23,42,0.25);
+      border: 1px solid var(--line);
     }
-    .modal-head {
-      padding: 14px 18px;
+    .player-sidebar {
+      border-left: 1px solid var(--line);
+      background: #fff;
+      display: flex;
+      flex-direction: column;
+      max-height: 560px;
+      overflow-y: auto;
+    }
+    @media (max-width: 860px) {
+      .player-sidebar { border-left: none; border-top: 1px solid var(--line); max-height: none; }
+    }
+    .player-side-head {
+      padding: 14px 16px;
       border-bottom: 1px solid var(--line);
       display: flex;
       justify-content: space-between;
       align-items: center;
+      background: #f8fafc;
+      position: sticky;
+      top: 0;
     }
-    .modal-body { padding: 16px; max-height: 70vh; overflow: auto; text-align: center; }
-    .modal-foot { padding: 12px 18px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; gap: 8px; background: #f8fafc; }
+    .lesson-row {
+      padding: 12px 14px;
+      border-bottom: 1px solid #f1f5f9;
+      border-left: 3px solid transparent;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      transition: background 0.14s ease;
+    }
+    .lesson-row:hover { background: #f8fafc; }
+    .lesson-row.active { background: #eef2ff; border-left-color: var(--primary); }
+    .lesson-check {
+      width: 22px; height: 22px; border-radius: 50%;
+      border: 2px solid #cbd5e1; display: inline-flex; align-items: center; justify-content: center;
+      font-size: 0.72rem; flex-shrink: 0; color: transparent;
+    }
+    .lesson-check.done { background: #10b981; border-color: #10b981; color: #fff; font-weight: 700; }
   </style>
 </head>
 <body>
@@ -202,22 +293,13 @@
         <div id="noticesList"></div>
       </div>
 
-      <div id="lmsSectionsWrap"></div>
+      <!-- Screen 1: Course Grid -->
+      <div id="courseGridWrap"></div>
+
+      <!-- Screen 2: Course Player -->
+      <div id="coursePlayerWrap" style="display:none;"></div>
     </div>
   </main>
-
-  <div class="modal-backdrop" id="previewModal">
-    <div class="modal">
-      <div class="modal-head">
-        <strong id="previewTitle">Preview</strong>
-        <button style="border:none; background:none; font-size:1.1rem; cursor:pointer;" onclick="document.getElementById('previewModal').classList.remove('open')">✕</button>
-      </div>
-      <div class="modal-body" id="previewBody"></div>
-      <div class="modal-foot">
-        <a id="previewExtLink" href="#" target="_blank" rel="noopener noreferrer" class="btn" style="padding:7px 14px; font-size:0.82rem;">↗ Open in New Tab</a>
-      </div>
-    </div>
-  </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/10.8.1/firebase-app-compat.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/10.8.1/firebase-firestore-compat.min.js"></script>
@@ -229,6 +311,9 @@
     const slug = params.get('slug') || '';
     let eventData = null;
     let currentReg = null;
+    let viewedMap = {}; // { [resId]: true }
+    let activeModId = null;
+    let activeResId = null;
 
     function esc(s) {
       return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -240,20 +325,20 @@
       return m ? `https://lh3.googleusercontent.com/d/${m[1]}` : s;
     }
 
-    function openPreview(url, title, type) {
-      document.getElementById('previewTitle').textContent = title || 'Material';
-      document.getElementById('previewExtLink').href = url;
-      const body = document.getElementById('previewBody');
-      const isImg = type === 'image' || /\.(png|jpe?g|gif|webp|svg)(\?|$)/i.test(url || '');
-      const dm = String(url || '').match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
-      if (isImg) {
-        body.innerHTML = `<img src="${esc(getDriveImg(url))}" style="max-width:100%; max-height:60vh; border-radius:8px;">`;
-      } else if (dm) {
-        body.innerHTML = `<iframe src="https://drive.google.com/file/d/${esc(dm[1])}/preview" style="width:100%; height:60vh; border:none; border-radius:8px;"></iframe>`;
-      } else {
-        body.innerHTML = `<p style="color:var(--muted);">Click <strong>↗ Open in New Tab</strong> below to view this resource.</p>`;
-      }
-      document.getElementById('previewModal').classList.add('open');
+    function getProgressKey() {
+      return `lms_progress_${slug}_${currentReg ? currentReg.id : 'anon'}`;
+    }
+
+    function loadProgress() {
+      try {
+        viewedMap = JSON.parse(localStorage.getItem(getProgressKey()) || '{}') || {};
+      } catch (e) { viewedMap = {}; }
+    }
+
+    function markResourceViewed(resId) {
+      if (!resId) return;
+      viewedMap[resId] = true;
+      try { localStorage.setItem(getProgressKey(), JSON.stringify(viewedMap)); } catch (e) {}
     }
 
     async function init() {
@@ -276,6 +361,7 @@
       if (saved) {
         try {
           currentReg = JSON.parse(saved);
+          loadProgress();
           renderPortal();
           return;
         } catch (e) {}
@@ -305,13 +391,12 @@
           const rNum = String(d.reg_number || '').trim().toLowerCase();
           if (rNum !== regInp) return;
           const rawStr = Object.values(d.data || {}).map(v => String(v || '').toLowerCase().replace(/[^a-z0-9@.]/g, '')).join(' ');
-          if (rawStr.includes(contactInp)) {
-            matched = { id: doc.id, ...d };
-          }
+          if (rawStr.includes(contactInp)) matched = { id: doc.id, ...d };
         });
         if (!matched) throw new Error('No matching registration found. Check your Reg # and Mobile/Email.');
         currentReg = matched;
         localStorage.setItem('portal_reg_' + slug, JSON.stringify(matched));
+        loadProgress();
         renderPortal();
       } catch (e) {
         errEl.textContent = e.message;
@@ -325,6 +410,7 @@
     function logoutPortal() {
       localStorage.removeItem('portal_reg_' + slug);
       currentReg = null;
+      activeModId = null;
       document.getElementById('portalBody').style.display = 'none';
       document.getElementById('userBadgeWrap').style.display = 'none';
       document.getElementById('loginCard').style.display = 'block';
@@ -357,45 +443,160 @@
         nCard.style.display = 'none';
       }
 
+      if (activeModId) renderCoursePlayer();
+      else renderCourseGrid();
+    }
+
+    function renderCourseGrid() {
+      document.getElementById('coursePlayerWrap').style.display = 'none';
+      const gridWrap = document.getElementById('courseGridWrap');
+      gridWrap.style.display = 'block';
       const mods = Array.isArray(eventData.lmsModules) ? eventData.lmsModules : [];
-      const wrap = document.getElementById('lmsSectionsWrap');
       if (!mods.length) {
-        wrap.innerHTML = '<div class="card" style="text-align:center; color:var(--muted);">No study materials have been published yet.</div>';
+        gridWrap.innerHTML = '<div class="card" style="text-align:center; color:var(--muted);">No study materials have been published yet.</div>';
         return;
       }
 
-      wrap.innerHTML = mods.map(m => {
+      gridWrap.innerHTML = `<div class="course-grid">${mods.map(m => {
         const unlocked = canAccessModule(m);
         const resources = (m.resources || []).filter(r => r.visible !== false);
-        if (!unlocked) {
-          return `<div class="card" style="opacity:0.72;">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-              <h2 style="margin:0;">🔒 ${esc(m.title)}</h2>
-              <span class="pill amber">Requires: ${esc(m.access)}</span>
+        const total = resources.length;
+        const done = resources.filter(r => viewedMap[r.id]).length;
+        const pct = total ? Math.round((done / total) * 100) : 0;
+        const isCompleted = total > 0 && done === total;
+
+        return `<div class="course-card ${unlocked ? '' : 'locked'}" onclick="${unlocked ? `openCourse('${esc(m.id)}')` : ''}">
+          <div class="course-banner">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+              <span class="course-banner-tag">${unlocked ? '• MODULE' : '🔒 LOCKED'}</span>
+              ${isCompleted ? '<span class="pill green">✅ Completed</span>' : (unlocked ? `<span class="course-banner-tag">${done}/${total}</span>` : '')}
             </div>
-            <p style="font-size:0.84rem; color:var(--muted); margin:8px 0 0;">This section is locked for your current status (${esc(currentReg.status || 'Pending')}).</p>
-          </div>`;
-        }
-        return `<div class="card">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-            <h2 style="margin:0;">📚 ${esc(m.title)}</h2>
-            <span class="pill green">Unlocked</span>
+            <h3>${esc(m.title)}</h3>
           </div>
-          ${resources.length ? resources.map(r => {
-            const isImg = r.type === 'image' || /\.(png|jpe?g|gif|webp)(\?|$)/i.test(r.url || '');
-            return `<div class="res-item">
-              <div style="display:flex; align-items:center; gap:10px; min-width:0; flex:1;">
-                ${isImg ? `<img class="res-thumb" src="${esc(getDriveImg(r.url))}" onclick="openPreview('${esc(r.url)}','${esc(r.title)}','image')">` : ''}
-                <div style="min-width:0;">
-                  <span class="pill" style="margin-right:6px;">${esc((r.type || 'link').toUpperCase())}</span>
-                  <strong>${esc(r.title)}</strong>
-                </div>
+          <div class="course-body">
+            <div>
+              <div style="display:flex; justify-content:space-between; font-size:0.78rem; color:var(--muted); margin-bottom:5px;">
+                <span>${total} Material${total === 1 ? '' : 's'}</span>
+                <span><strong>${pct}%</strong></span>
               </div>
-              <button class="btn" style="padding:6px 12px; font-size:0.8rem;" onclick="openPreview('${esc(r.url)}','${esc(r.title)}','${esc(r.type || 'link')}')">View / Open</button>
-            </div>`;
-          }).join('') : '<div style="color:var(--muted); font-size:0.84rem;">No visible materials in this section yet.</div>'}
+              <div class="prog-track"><div class="prog-fill" style="width:${pct}%;"></div></div>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; padding-top:4px;">
+              <span class="pill ${unlocked ? 'green' : 'amber'}">${unlocked ? 'Unlocked' : esc(m.access)}</span>
+              <span style="font-size:0.82rem; font-weight:600; color:var(--primary);">${unlocked ? 'Open Course →' : 'Locked'}</span>
+            </div>
+          </div>
         </div>`;
-      }).join('');
+      }).join('')}</div>`;
+    }
+
+    function openCourse(modId) {
+      activeModId = modId;
+      const mods = Array.isArray(eventData.lmsModules) ? eventData.lmsModules : [];
+      const mod = mods.find(m => m.id === modId);
+      const resources = mod ? (mod.resources || []).filter(r => r.visible !== false) : [];
+      activeResId = resources.length ? resources[0].id : null;
+      if (activeResId) markResourceViewed(activeResId);
+      renderCoursePlayer();
+    }
+
+    function backToCourses() {
+      activeModId = null;
+      activeResId = null;
+      renderCourseGrid();
+    }
+
+    function selectLesson(resId) {
+      activeResId = resId;
+      markResourceViewed(resId);
+      renderCoursePlayer();
+    }
+
+    function buildEmbedHtml(r) {
+      if (!r) return '<div style="color:#94a3b8; padding:24px;">No materials in this section yet.</div>';
+      const url = r.url || '';
+      const isImg = r.type === 'image' || /\.(png|jpe?g|gif|webp|svg)(\?|$)/i.test(url);
+      const dm = url.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+      const yt = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([a-zA-Z0-9_-]+)/);
+      if (isImg) {
+        return `<img src="${esc(getDriveImg(url))}" style="max-width:100%; max-height:420px; object-fit:contain;">`;
+      }
+      if (dm) {
+        return `<iframe src="https://drive.google.com/file/d/${esc(dm[1])}/preview" style="width:100%; height:420px; border:none;" allow="autoplay"></iframe>`;
+      }
+      if (yt) {
+        return `<iframe src="https://www.youtube.com/embed/${esc(yt[1])}" style="width:100%; height:420px; border:none;" allowfullscreen></iframe>`;
+      }
+      return `<div style="text-align:center; color:#e2e8f0; padding:32px;">
+        <div style="font-size:2rem; margin-bottom:10px;">📄</div>
+        <div style="font-weight:600; margin-bottom:12px;">${esc(r.title)}</div>
+        <a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="btn">↗ Open Resource</a>
+      </div>`;
+    }
+
+    function renderCoursePlayer() {
+      document.getElementById('courseGridWrap').style.display = 'none';
+      const wrap = document.getElementById('coursePlayerWrap');
+      wrap.style.display = 'block';
+
+      const mods = Array.isArray(eventData.lmsModules) ? eventData.lmsModules : [];
+      const mod = mods.find(m => m.id === activeModId);
+      if (!mod) { backToCourses(); return; }
+
+      const resources = (mod.resources || []).filter(r => r.visible !== false);
+      const total = resources.length;
+      const done = resources.filter(r => viewedMap[r.id]).length;
+      const pct = total ? Math.round((done / total) * 100) : 0;
+      const isCompleted = total > 0 && done === total;
+      const cur = resources.find(r => r.id === activeResId) || resources[0] || null;
+
+      wrap.innerHTML = `
+        <div class="player-shell">
+          <div class="player-top">
+            <div class="player-top-row">
+              <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-outline" style="padding:6px 12px; font-size:0.8rem;" onclick="backToCourses()">← All Sections</button>
+                <h2 style="margin:0; font-size:1.15rem;">${esc(mod.title)}</h2>
+                ${isCompleted ? '<span class="pill green">✅ Completed</span>' : ''}
+              </div>
+              <div style="font-size:0.84rem; font-weight:700; color:${isCompleted ? '#15803d' : 'var(--primary)'};">
+                ${pct}% (${done}/${total} viewed)
+              </div>
+            </div>
+            <div class="prog-track" style="height:9px;"><div class="prog-fill" style="width:${pct}%;"></div></div>
+          </div>
+
+          <div class="player-grid">
+            <div class="player-stage">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                <div>
+                  <span class="pill" style="margin-right:6px;">${cur ? esc((cur.type || 'link').toUpperCase()) : 'EMPTY'}</span>
+                  <strong style="font-size:1rem;">${cur ? esc(cur.title) : 'No material selected'}</strong>
+                </div>
+                ${cur ? `<a href="${esc(cur.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="padding:5px 10px; font-size:0.78rem;">↗ Open in New Tab</a>` : ''}
+              </div>
+              <div class="player-viewport">${buildEmbedHtml(cur)}</div>
+            </div>
+
+            <aside class="player-sidebar">
+              <div class="player-side-head">
+                <strong style="font-size:0.86rem;">Course Content</strong>
+                <span class="pill ${isCompleted ? 'green' : ''}">${isCompleted ? '✅ Completed' : `${done}/${total}`}</span>
+              </div>
+              ${resources.length ? resources.map((r, i) => {
+                const isAct = cur && cur.id === r.id;
+                const isDone = !!viewedMap[r.id];
+                return `<div class="lesson-row ${isAct ? 'active' : ''}" onclick="selectLesson('${esc(r.id)}')">
+                  <div style="min-width:0;">
+                    <div style="font-size:0.84rem; font-weight:${isAct ? '700' : '500'}; color:var(--ink);">${i + 1}. ${esc(r.title)}</div>
+                    <div style="font-size:0.72rem; color:var(--muted); margin-top:2px;">${esc((r.type || 'link').toUpperCase())}</div>
+                  </div>
+                  <span class="lesson-check ${isDone ? 'done' : ''}" title="${isDone ? 'Viewed' : 'Not viewed yet'}">✓</span>
+                </div>`;
+              }).join('') : '<div style="padding:16px; color:var(--muted); font-size:0.84rem;">No visible materials yet.</div>'}
+            </aside>
+          </div>
+        </div>`;
     }
 
     init();

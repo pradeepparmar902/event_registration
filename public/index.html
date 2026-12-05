@@ -1002,7 +1002,7 @@
 
 <!-- User LMS Preview Modal -->
 <div class="ws-modal-backdrop" id="userLmsPreviewModal">
-  <div class="ws-modal" style="max-width:860px; border-top-color:#059669;">
+  <div class="ws-modal" style="max-width:1020px; border-top-color:#059669;">
     <div class="ws-modal-head">
       <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
         <h3 style="margin:0;">👁 Registered User LMS View</h3>
@@ -1018,8 +1018,8 @@
       </div>
       <button type="button" class="ws-icon-btn" style="font-size:1.1rem;" onclick="document.getElementById('userLmsPreviewModal').classList.remove('open')">✕</button>
     </div>
-    <div class="ws-modal-body" style="background:var(--page-bg); max-height:72vh; overflow:auto; align-items:center;">
-      <div id="userLmsPreviewFrame" style="width:100%; max-width:800px; margin:0 auto; border-radius:14px; overflow:hidden; border:1px solid var(--line); background:#fff; box-shadow:0 12px 30px rgba(15,23,42,0.12); transition:max-width 0.2s ease;"></div>
+    <div class="ws-modal-body" style="background:var(--page-bg); max-height:76vh; overflow:auto; align-items:center;">
+      <div id="userLmsPreviewFrame" style="width:100%; max-width:960px; margin:0 auto; border-radius:14px; overflow:hidden; border:1px solid var(--line); background:#fff; box-shadow:0 12px 30px rgba(15,23,42,0.12); transition:max-width 0.2s ease;"></div>
     </div>
     <div class="ws-modal-foot" style="justify-content:space-between; flex-wrap:wrap;">
       <div class="studio-muted" id="lmsPrevPortalHint" style="font-size:0.78rem;"></div>
@@ -3798,17 +3798,21 @@ function saveLmsAddLink() {
 }
 
 /* ── User LMS Live Preview Modal ── */
+let simPrevModId = null;
+let simPrevResId = null;
+let simViewedMap = {};
+
 function setLmsPrevWidth(mode) {
   const frame = document.getElementById('userLmsPreviewFrame');
   const dBtn = document.getElementById('lmsPrevDeskBtn');
   const mBtn = document.getElementById('lmsPrevMobBtn');
   if (!frame) return;
   if (mode === 'mobile') {
-    frame.style.maxWidth = '380px';
+    frame.style.maxWidth = '390px';
     mBtn.style.background = 'var(--emerald)'; mBtn.style.color = '#fff';
     dBtn.style.background = 'transparent'; dBtn.style.color = 'var(--muted)';
   } else {
-    frame.style.maxWidth = '800px';
+    frame.style.maxWidth = '960px';
     dBtn.style.background = 'var(--emerald)'; dBtn.style.color = '#fff';
     mBtn.style.background = 'transparent'; mBtn.style.color = 'var(--muted)';
   }
@@ -3828,6 +3832,9 @@ function copyPortalLink() {
 }
 
 function openUserLmsPreview() {
+  simPrevModId = null;
+  simPrevResId = null;
+  simViewedMap = {};
   saveSubWsData(); // Ensure latest visible modules & notices sync to event
   renderUserLmsPreview();
   const url = getLivePortalUrl();
@@ -3847,6 +3854,43 @@ function openUserLmsPreview() {
   document.getElementById('userLmsPreviewModal').classList.add('open');
 }
 
+function openSimCourse(modId) {
+  simPrevModId = modId;
+  const mod = (subWsData.lmsModules || []).find(m => m.id === modId);
+  const res = mod ? (mod.resources || []).filter(r => r.visible !== false && !isMasterItemHidden(r.fileId, r.url)) : [];
+  simPrevResId = res.length ? res[0].id : null;
+  if (simPrevResId) simViewedMap[simPrevResId] = true;
+  renderUserLmsPreview();
+}
+
+function selectSimLesson(resId) {
+  simPrevResId = resId;
+  if (resId) simViewedMap[resId] = true;
+  renderUserLmsPreview();
+}
+
+function backToSimCourses() {
+  simPrevModId = null;
+  simPrevResId = null;
+  renderUserLmsPreview();
+}
+
+function buildSimEmbedHtml(r) {
+  if (!r) return '<div style="color:#94a3b8; padding:24px;">No visible materials in this section yet.</div>';
+  const url = r.url || '';
+  const isImg = r.type === 'image' || /\.(png|jpe?g|gif|webp|svg)(\?|$)/i.test(url);
+  const dm = url.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+  const yt = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([a-zA-Z0-9_-]+)/);
+  if (isImg) return `<img src="${escapeHtml(getDriveDirectImageUrl(url))}" style="max-width:100%; max-height:340px; object-fit:contain;">`;
+  if (dm) return `<iframe src="https://drive.google.com/file/d/${escapeHtml(dm[1])}/preview" style="width:100%; height:340px; border:none;" allow="autoplay"></iframe>`;
+  if (yt) return `<iframe src="https://www.youtube.com/embed/${escapeHtml(yt[1])}" style="width:100%; height:340px; border:none;" allowfullscreen></iframe>`;
+  return `<div style="text-align:center; color:#e2e8f0; padding:28px;">
+    <div style="font-size:1.8rem; margin-bottom:8px;">📄</div>
+    <div style="font-weight:600; margin-bottom:10px;">${escapeHtml(r.title)}</div>
+    <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="btn">↗ Open Resource</a>
+  </div>`;
+}
+
 function renderUserLmsPreview() {
   const frame = document.getElementById('userLmsPreviewFrame');
   if (!frame) return;
@@ -3859,63 +3903,123 @@ function renderUserLmsPreview() {
 
   const notices = Array.isArray(subWsData.publicNotes) ? subWsData.publicNotes : [];
   const noticesHtml = notices.length ? `
-    <div style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:14px 16px; margin-bottom:14px;">
-      <div style="font-weight:700; font-size:0.95rem; margin-bottom:8px;">📢 Announcements &amp; Notice Board</div>
-      ${notices.map(n => `<div style="background:#fffbeb; border:1px solid #fde68a; border-left:4px solid #f59e0b; border-radius:8px; padding:10px 12px; margin-bottom:6px; font-size:0.84rem; white-space:pre-wrap;">${escapeHtml(n.text)}</div>`).join('')}
+    <div style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:12px 14px; margin-bottom:14px;">
+      <div style="font-weight:700; font-size:0.9rem; margin-bottom:6px;">📢 Announcements &amp; Notice Board</div>
+      ${notices.map(n => `<div style="background:#fffbeb; border:1px solid #fde68a; border-left:4px solid #f59e0b; border-radius:8px; padding:8px 10px; margin-bottom:6px; font-size:0.82rem; white-space:pre-wrap;">${escapeHtml(n.text)}</div>`).join('')}
     </div>` : '';
 
   const mods = Array.isArray(subWsData.lmsModules) ? subWsData.lmsModules : [];
-  const modsHtml = mods.length ? mods.map(m => {
-    const acc = m.access || 'All Registered';
-    let unlocked = true;
-    if (acc === 'Approved Only') unlocked = (simStatus === 'Approved');
-    if (acc === 'Attended Only') unlocked = (simStatus === 'Attended');
-    if (acc === 'Sub-Workspaces') unlocked = !Array.isArray(m.allowedSubWsIds) || m.allowedSubWsIds.includes(activeSubWsId);
+  let bodyContent = '';
 
-    const visibleRes = (m.resources || []).filter(r => r.visible !== false && !isMasterItemHidden(r.fileId, r.url));
-    if (!unlocked) {
-      return `<div style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:14px 16px; margin-bottom:12px; opacity:0.68;">
-        <div style="display:flex; justify-content:space-between; align-items:center;">
-          <strong>🔒 ${escapeHtml(m.title)}</strong>
-          <span class="badge-pill" style="background:#fef3c7; color:#b45309;">Requires: ${escapeHtml(acc)}</span>
+  if (simPrevModId) {
+    // Screen 2: Interactive Course Player
+    const mod = mods.find(m => m.id === simPrevModId);
+    if (!mod) { simPrevModId = null; renderUserLmsPreview(); return; }
+    const visibleRes = (mod.resources || []).filter(r => r.visible !== false && !isMasterItemHidden(r.fileId, r.url));
+    const total = visibleRes.length;
+    const done = visibleRes.filter(r => simViewedMap[r.id]).length;
+    const pct = total ? Math.round((done / total) * 100) : 0;
+    const isComp = total > 0 && done === total;
+    const cur = visibleRes.find(r => r.id === simPrevResId) || visibleRes[0] || null;
+
+    bodyContent = `
+      <div style="background:#fff; border:1px solid #e2e8f0; border-radius:14px; overflow:hidden; box-shadow:0 4px 16px rgba(15,23,42,0.06);">
+        <div style="padding:14px 16px; border-bottom:1px solid #e2e8f0;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-outline" style="padding:5px 10px; font-size:0.78rem;" onclick="backToSimCourses()">← All Sections</button>
+              <strong style="font-size:1.05rem;">${escapeHtml(mod.title)}</strong>
+              ${isComp ? '<span class="badge-pill green">✅ Completed</span>' : ''}
+            </div>
+            <span style="font-size:0.8rem; font-weight:700; color:${isComp ? '#15803d' : 'var(--emerald)'};">${pct}% (${done}/${total} viewed)</span>
+          </div>
+          <div style="width:100%; height:8px; background:#e2e8f0; border-radius:999px; overflow:hidden;">
+            <div style="height:100%; width:${pct}%; background:linear-gradient(90deg, #4f46e5, #10b981); border-radius:999px; transition:width 0.25s;"></div>
+          </div>
         </div>
-        <div style="font-size:0.8rem; color:#64748b; margin-top:6px;">Locked for simulated status: ${escapeHtml(simStatus)}</div>
-      </div>`;
-    }
-
-    return `<div style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:14px 16px; margin-bottom:12px;">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-        <strong style="font-size:0.96rem;">📚 ${escapeHtml(m.title)}</strong>
-        <span class="badge-pill green">Unlocked</span>
-      </div>
-      ${visibleRes.length ? visibleRes.map(r => {
-        const isImg = r.type === 'image' || /\.(png|jpe?g|gif|webp)(\?|$)/i.test(r.url || '');
-        const thumb = isImg ? getDriveDirectImageUrl(r.url) : '';
-        return `<div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 10px; border:1px solid #e2e8f0; border-radius:8px; background:#f8fafc; margin-top:6px;">
-          <div style="display:flex; align-items:center; gap:10px; min-width:0;">
-            ${isImg ? `<img src="${escapeHtml(thumb)}" style="width:40px; height:40px; object-fit:cover; border-radius:6px; border:1px solid #e2e8f0;">` : ''}
-            <div style="min-width:0;">
-              <span class="badge-pill" style="margin-right:5px;">${escapeHtml((r.type || 'link').toUpperCase())}</span>
-              <span style="font-weight:600; font-size:0.84rem;">${escapeHtml(r.title)}</span>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr));">
+          <div style="padding:16px; background:#f8fafc; grid-column:span 2 / auto;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:6px;">
+              <div>
+                <span class="badge-pill" style="margin-right:5px;">${cur ? escapeHtml((cur.type || 'link').toUpperCase()) : 'EMPTY'}</span>
+                <strong style="font-size:0.9rem;">${cur ? escapeHtml(cur.title) : 'No visible content'}</strong>
+              </div>
+              ${cur ? `<a href="${escapeHtml(cur.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="padding:4px 8px; font-size:0.74rem;">↗ Open</a>` : ''}
+            </div>
+            <div style="background:#0f172a; border-radius:10px; min-height:260px; display:flex; align-items:center; justify-content:center; overflow:hidden;">
+              ${buildSimEmbedHtml(cur)}
             </div>
           </div>
-          <button type="button" class="btn" style="padding:5px 10px; font-size:0.76rem;" onclick="previewLmsItem('${escapeHtml(r.url)}','${escapeHtml(r.title)}','${escapeHtml(r.type || 'link')}')">View</button>
-        </div>`;
-      }).join('') : '<div style="font-size:0.82rem; color:#64748b;">No visible materials in this section (all hidden or empty).</div>'}
-    </div>`;
-  }).join('') : '<div style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:24px; text-align:center; color:#64748b;">No LMS sections created yet.</div>';
+          <div style="border-left:1px solid #e2e8f0; background:#fff;">
+            <div style="padding:12px 14px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; background:#f8fafc;">
+              <strong style="font-size:0.84rem;">Course Content</strong>
+              <span class="badge-pill ${isComp ? 'green' : ''}">${isComp ? '✅ Completed' : `${done}/${total}`}</span>
+            </div>
+            ${visibleRes.length ? visibleRes.map((r, i) => {
+              const isAct = cur && cur.id === r.id;
+              const isDone = !!simViewedMap[r.id];
+              return `<div onclick="selectSimLesson('${escapeHtml(r.id)}')" style="padding:10px 12px; border-bottom:1px solid #f1f5f9; border-left:3px solid ${isAct ? 'var(--emerald)' : 'transparent'}; background:${isAct ? '#eef2ff' : '#fff'}; display:flex; justify-content:space-between; align-items:center; gap:8px; cursor:pointer;">
+                <div style="min-width:0;">
+                  <div style="font-size:0.82rem; font-weight:${isAct ? '700' : '500'};">${i + 1}. ${escapeHtml(r.title)}</div>
+                  <div style="font-size:0.7rem; color:#64748b;">${escapeHtml((r.type || 'link').toUpperCase())}</div>
+                </div>
+                <span style="width:20px; height:20px; border-radius:50%; border:2px solid ${isDone ? '#10b981' : '#cbd5e1'}; background:${isDone ? '#10b981' : 'transparent'}; color:${isDone ? '#fff' : 'transparent'}; display:inline-flex; align-items:center; justify-content:center; font-size:0.7rem; flex-shrink:0;">✓</span>
+              </div>`;
+            }).join('') : '<div style="padding:14px; font-size:0.8rem; color:#64748b;">No visible items.</div>'}
+          </div>
+        </div>
+      </div>`;
+  } else {
+    // Screen 1: Course Cards Grid
+    bodyContent = mods.length ? `<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:14px;">${mods.map(m => {
+      const acc = m.access || 'All Registered';
+      let unlocked = true;
+      if (acc === 'Approved Only') unlocked = (simStatus === 'Approved');
+      if (acc === 'Attended Only') unlocked = (simStatus === 'Attended');
+      if (acc === 'Sub-Workspaces') unlocked = !Array.isArray(m.allowedSubWsIds) || m.allowedSubWsIds.includes(activeSubWsId);
+
+      const visibleRes = (m.resources || []).filter(r => r.visible !== false && !isMasterItemHidden(r.fileId, r.url));
+      const total = visibleRes.length;
+      const done = visibleRes.filter(r => simViewedMap[r.id]).length;
+      const pct = total ? Math.round((done / total) * 100) : 0;
+      const isComp = total > 0 && done === total;
+
+      return `<div onclick="${unlocked ? `openSimCourse('${escapeHtml(m.id)}')` : ''}" style="background:#fff; border:1px solid #e2e8f0; border-radius:14px; overflow:hidden; box-shadow:0 4px 12px rgba(15,23,42,0.06); cursor:${unlocked ? 'pointer' : 'not-allowed'}; opacity:${unlocked ? '1' : '0.68'}; display:flex; flex-direction:column;">
+        <div style="background:linear-gradient(135deg, #0f172a 0%, #312e81 55%, #4c1d95 100%); color:#fff; padding:16px; min-height:110px; display:flex; flex-direction:column; justify-content:space-between;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+            <span style="font-size:0.65rem; font-weight:700; text-transform:uppercase; background:rgba(255,255,255,0.16); padding:2px 8px; border-radius:999px;">${unlocked ? '• MODULE' : '🔒 LOCKED'}</span>
+            ${isComp ? '<span class="badge-pill green">✅ Completed</span>' : (unlocked ? `<span style="font-size:0.7rem; opacity:0.85;">${done}/${total}</span>` : '')}
+          </div>
+          <div style="font-weight:700; font-size:1.05rem; margin-top:8px;">${escapeHtml(m.title)}</div>
+        </div>
+        <div style="padding:12px 14px; display:flex; flex-direction:column; gap:8px;">
+          <div style="display:flex; justify-content:space-between; font-size:0.75rem; color:#64748b;">
+            <span>${total} Material${total === 1 ? '' : 's'}</span>
+            <span><strong>${pct}%</strong></span>
+          </div>
+          <div style="width:100%; height:6px; background:#e2e8f0; border-radius:999px; overflow:hidden;">
+            <div style="height:100%; width:${pct}%; background:linear-gradient(90deg, #4f46e5, #10b981); border-radius:999px;"></div>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; padding-top:2px;">
+            <span class="badge-pill ${unlocked ? 'green' : ''}" style="${unlocked ? '' : 'background:#fef3c7; color:#b45309;'}">${unlocked ? 'Unlocked' : escapeHtml(acc)}</span>
+            <span style="font-size:0.78rem; font-weight:600; color:var(--emerald);">${unlocked ? 'Open Course →' : 'Locked'}</span>
+          </div>
+        </div>
+      </div>`;
+    }).join('')}</div>` : '<div style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:24px; text-align:center; color:#64748b;">No LMS sections created yet.</div>';
+  }
 
   frame.innerHTML = `
-    <div style="background:var(--topbar-grad); color:#fff; padding:18px 20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+    <div style="background:var(--topbar-grad); color:#fff; padding:16px 20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
       <div>
-        <div style="font-weight:700; font-size:1.1rem;">${escapeHtml(title)}</div>
+        <div style="font-weight:700; font-size:1.08rem;">${escapeHtml(title)}</div>
         <div style="font-size:0.78rem; opacity:0.85; margin-top:2px;">${escapeHtml(meta)}</div>
       </div>
       <span class="badge-pill green">Reg #0001 (${escapeHtml(simStatus)})</span>
     </div>
     <div style="padding:16px; background:var(--page-bg);">
       ${noticesHtml}
-      ${modsHtml}
+      ${bodyContent}
     </div>
   `;
 }
