@@ -894,6 +894,21 @@
 </div> <!-- End app-shell -->
 </div> <!-- End appContainer -->
 
+<!-- LMS Preview Modal -->
+<div class="ws-modal-backdrop" id="lmsPreviewModal">
+  <div class="ws-modal" style="max-width:720px;">
+    <div class="ws-modal-head">
+      <h3 id="lmsPreviewTitle">Preview</h3>
+      <button type="button" class="ws-icon-btn" style="font-size:1.1rem;" onclick="document.getElementById('lmsPreviewModal').classList.remove('open')">✕</button>
+    </div>
+    <div class="ws-modal-body" id="lmsPreviewBody" style="max-height:70vh; overflow:auto; align-items:center;"></div>
+    <div class="ws-modal-foot">
+      <a id="lmsPreviewExtLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="text-decoration:none;">↗ Open in New Tab</a>
+      <button type="button" class="btn" onclick="document.getElementById('lmsPreviewModal').classList.remove('open')">Close</button>
+    </div>
+  </div>
+</div>
+
 <!-- Workspace Settings Modal (Drive Link, Rename, Hide/Unhide) -->
 <div class="ws-modal-backdrop" id="wsSettingsModal">
   <div class="ws-modal">
@@ -2769,6 +2784,34 @@ async function uploadLmsFile() {
 
 let driveLibraryFiles = [];
 
+function getDriveDirectImageUrl(url) {
+  const s = String(url || '').trim();
+  const m = s.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/) || s.match(/drive\.google\.com\/open\?id=([a-zA-Z0-9_-]+)/);
+  if (m) return `https://lh3.googleusercontent.com/d/${m[1]}`;
+  return s;
+}
+
+function previewLmsItem(url, title, type) {
+  const modal = document.getElementById('lmsPreviewModal');
+  const titleEl = document.getElementById('lmsPreviewTitle');
+  const bodyEl = document.getElementById('lmsPreviewBody');
+  const extEl = document.getElementById('lmsPreviewExtLink');
+  if (!modal || !bodyEl) return;
+  titleEl.textContent = title || 'Material Preview';
+  extEl.href = url;
+  const imgUrl = getDriveDirectImageUrl(url);
+  const isImg = type === 'image' || /\.(png|jpe?g|gif|webp|svg)(\?|$)/i.test(url || '');
+  const driveMatch = String(url || '').match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+  if (isImg) {
+    bodyEl.innerHTML = `<img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(title)}" style="max-width:100%; max-height:60vh; border-radius:8px; border:1px solid var(--line);">`;
+  } else if (driveMatch) {
+    bodyEl.innerHTML = `<iframe src="https://drive.google.com/file/d/${escapeHtml(driveMatch[1])}/preview" style="width:100%; height:60vh; border:1px solid var(--line); border-radius:8px;" allow="autoplay"></iframe>`;
+  } else {
+    bodyEl.innerHTML = `<div class="studio-muted" style="padding:20px; text-align:center;">Click <strong>↗ Open in New Tab</strong> below to view this file:<br><br><a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" style="word-break:break-all; color:var(--emerald);">${escapeHtml(url)}</a></div>`;
+  }
+  modal.classList.add('open');
+}
+
 function detectFileType(mime, name) {
   const m = String(mime || '').toLowerCase();
   const n = String(name || '').toLowerCase();
@@ -2966,16 +3009,17 @@ function renderLmsModules() {
       </div>
       ${(mod.resources && mod.resources.length) ? mod.resources.map(r => {
         const isImg = r.type === 'image' || /\.(png|jpe?g|gif|webp)(\?|$)/i.test(r.url || '');
+        const thumbUrl = isImg ? getDriveDirectImageUrl(r.url) : '';
         const isVis = r.visible !== false;
         const moveOpts = subWsData.lmsModules.map(m =>
           `<option value="${escapeHtml(m.id)}" ${m.id === mod.id ? 'selected' : ''}>${escapeHtml(m.title)}</option>`
         ).join('');
         return `<div class="lms-res-row" style="align-items:center; flex-wrap:wrap; gap:8px; ${isVis ? '' : 'opacity:0.55;'}">
           <div style="display:flex; align-items:center; gap:10px; min-width:180px; flex:1;">
-            ${isImg ? `<img src="${escapeHtml(r.url)}" alt="${escapeHtml(r.title)}" style="width:42px; height:42px; object-fit:cover; border-radius:6px; border:1px solid var(--line); flex-shrink:0;">` : ''}
+            ${isImg ? `<img src="${escapeHtml(thumbUrl)}" alt="${escapeHtml(r.title)}" onclick="previewLmsItem('${escapeHtml(r.url)}','${escapeHtml(r.title)}','${escapeHtml(r.type || 'image')}')" style="width:42px; height:42px; object-fit:cover; border-radius:6px; border:1px solid var(--line); flex-shrink:0; cursor:pointer;">` : ''}
             <div style="min-width:0;">
               <span class="badge-pill" style="margin-right:6px;">${escapeHtml((r.type || 'link').toUpperCase())}</span>
-              <a href="${escapeHtml(r.url)}" target="_blank" style="color:var(--emerald); font-weight:500; text-decoration:none; word-break:break-all;">${escapeHtml(r.title)}</a>
+              <a href="javascript:void(0)" onclick="previewLmsItem('${escapeHtml(r.url)}','${escapeHtml(r.title)}','${escapeHtml(r.type || 'link')}')" style="color:var(--emerald); font-weight:500; text-decoration:none; word-break:break-all;">${escapeHtml(r.title)}</a>
             </div>
           </div>
           <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
