@@ -440,16 +440,18 @@
       }
     }
 
-    function markResourceViewed(modId, resId) {
+    function toggleResourceCompleted(modId, resId) {
       if (!modId || !resId) return;
       const k = getLessonKey(modId, resId);
-      viewedMap[k] = true;
+      if (viewedMap[k]) delete viewedMap[k];
+      else viewedMap[k] = true;
       try { localStorage.setItem(getProgressKey(), JSON.stringify(viewedMap)); } catch (e) {}
       if (currentReg && currentReg.id) {
         db.collection('registrations').doc(currentReg.id).set({
           lms_progress: viewedMap
         }, { merge: true }).catch(() => {});
       }
+      renderCoursePlayer();
     }
 
     async function init() {
@@ -617,7 +619,6 @@
       const mod = mods.find(m => m.id === modId);
       const resources = mod ? (mod.resources || []).filter(r => r.visible !== false) : [];
       activeResId = resources.length ? resources[0].id : null;
-      if (activeResId) markResourceViewed(modId, activeResId);
       renderCoursePlayer();
     }
 
@@ -631,7 +632,6 @@
     function selectLesson(resId) {
       activeResId = resId;
       activeSeekSec = 0;
-      if (activeModId && resId) markResourceViewed(activeModId, resId);
       renderCoursePlayer();
     }
 
@@ -741,6 +741,7 @@
                   <strong style="font-size:1rem;">${cur ? esc(cur.title) : 'No material selected'}</strong>
                 </div>
                 <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  ${cur ? `<button type="button" class="btn ${viewedMap[getLessonKey(mod.id, cur.id)] ? '' : 'btn-outline'}" style="padding:5px 12px; font-size:0.78rem; ${viewedMap[getLessonKey(mod.id, cur.id)] ? 'background:#10b981;' : 'border-color:#10b981; color:#059669;'}" onclick="toggleResourceCompleted('${esc(mod.id)}','${esc(cur.id)}')">${viewedMap[getLessonKey(mod.id, cur.id)] ? '✅ Completed' : '✔ Mark as Completed'}</button>` : ''}
                   ${cur ? `<button type="button" class="btn btn-outline" style="padding:5px 10px; font-size:0.78rem;" onclick="togglePlayerFullscreen()">⛶ Fullscreen</button>` : ''}
                   ${cur ? `<a href="${esc(cur.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="padding:5px 10px; font-size:0.78rem;">↗ Open in New Tab</a>` : ''}
                 </div>
@@ -766,7 +767,7 @@
                     <div style="font-size:0.84rem; font-weight:${isAct ? '700' : '500'}; color:var(--ink);">${i + 1}. ${esc(r.title)}</div>
                     <div style="font-size:0.72rem; color:var(--muted); margin-top:2px;">${esc((r.type || 'link').toUpperCase())}</div>
                   </div>
-                  <span class="lesson-check ${isDone ? 'done' : ''}" title="${isDone ? 'Viewed' : 'Not viewed yet'}">✓</span>
+                  <span class="lesson-check ${isDone ? 'done' : ''}" onclick="event.stopPropagation(); toggleResourceCompleted('${esc(mod.id)}','${esc(r.id)}')" title="${isDone ? 'Completed (click to unmark)' : 'Click to mark completed'}">✓</span>
                 </div>`;
               }).join('') : '<div style="padding:16px; color:var(--muted); font-size:0.84rem;">No visible materials yet.</div>'}
             </aside>
