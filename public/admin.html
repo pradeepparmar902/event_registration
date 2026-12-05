@@ -570,7 +570,40 @@
         if (kind === 'gas') {
             title.textContent = 'Google Apps Script (Code.gs)';
             hint.innerHTML = '1. Go to <strong>script.google.com</strong> → New Project → paste this code.<br>2. Click <strong>Deploy → New deployment → Web app</strong> (Execute as: <em>Me</em>, Who has access: <em>Anyone</em>).<br>3. Paste the Web App URL above.';
-            area.value = `function doPost(e) {
+            area.value = `function doGet(e) {
+  try {
+    var action = (e && e.parameter && e.parameter.action) || 'list';
+    if (action === 'list') {
+      var folderId = e && e.parameter && e.parameter.folderId;
+      var folder = folderId ? DriveApp.getFolderById(folderId) : DriveApp.getRootFolder();
+      var filesIter = folder.getFiles();
+      var files = [];
+      while (filesIter.hasNext()) {
+        var f = filesIter.next();
+        var id = f.getId();
+        var mime = f.getMimeType() || '';
+        files.push({
+          fileId: id,
+          name: f.getName(),
+          mimeType: mime,
+          size: f.getSize(),
+          updatedAt: f.getLastUpdated().toISOString(),
+          viewUrl: 'https://drive.google.com/file/d/' + id + '/view',
+          directImageUrl: mime.indexOf('image/') === 0 ? ('https://lh3.googleusercontent.com/d/' + id) : ''
+        });
+      }
+      return ContentService.createTextOutput(JSON.stringify({ ok: true, files: files }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: 'Unknown action' }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: err.message }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+function doPost(e) {
   try {
     var payload = JSON.parse(e.postData.contents);
     var folderId = payload.folderId;

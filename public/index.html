@@ -834,6 +834,19 @@
       <div id="lmsUploadStatus" class="studio-muted" style="margin-top:8px;"></div>
     </div>
 
+    <!-- Google Drive Content Library (Sync & Assign to LMS Sections) -->
+    <div class="studio-card" style="margin-bottom:16px; border-top-color:var(--success);">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+        <div>
+          <h3 style="margin:0; font-size:0.95rem;">📂 Google Drive Content Library</h3>
+          <div class="studio-muted">Sync files from your Workspace Google Drive folder, choose which LMS section they appear in, and toggle User LMS visibility.</div>
+        </div>
+        <button type="button" class="btn" style="background:var(--grad-success);" id="syncDriveLibBtn" onclick="syncDriveLibrary()">🔄 Sync Drive Files</button>
+      </div>
+      <div id="driveLibStatus" class="studio-muted" style="margin-bottom:8px;"></div>
+      <div id="driveLibList"></div>
+    </div>
+
     <div id="lmsModulesList"></div>
   </div>
 
@@ -2417,9 +2430,22 @@ async function saveSubWsData() {
   try { localStorage.setItem(key, JSON.stringify(subWsData)); } catch (e) {}
   if (currentUser && window.db) {
     try {
-      await window.db.collection('users').doc(currentUser.uid).update({
+      await window.db.collection('users').doc(currentUser.uid).set({
         [`subwsdata_${FS_STORE_KEY}`]: JSON.stringify(subWsData)
-      });
+      }, { merge: true });
+      const ev = store.events[store.activeId];
+      if (ev && ev.generated && ev.slug) {
+        const publicLms = (subWsData.lmsModules || []).map(m => ({
+          id: m.id,
+          title: m.title,
+          access: m.access || 'All Registered',
+          resources: (m.resources || []).filter(r => r.visible !== false)
+        }));
+        await window.db.collection('events').doc(ev.slug).set({
+          lmsModules: publicLms,
+          publicNotes: subWsData.publicNotes || []
+        }, { merge: true });
+      }
     } catch (e) {}
   }
 }
@@ -2722,9 +2748,11 @@ async function uploadLmsFile() {
     targetMod.resources = targetMod.resources || [];
     targetMod.resources.push({
       id: 'res_' + Date.now(),
+      fileId: data?.fileId || '',
       title: file.name,
       type: isImage ? 'image' : (file.type.includes('pdf') ? 'pdf' : 'file'),
-      url: uploadedUrl
+      url: uploadedUrl,
+      visible: true
     });
 
     fileInp.value = '';
@@ -2739,8 +2767,185 @@ async function uploadLmsFile() {
   }
 }
 
+let driveLibraryFiles = [];
+
+function detectFileType(mime, name) {
+  const m = String(mime || '').toLowerCase();
+  const n = String(name || '').toLowerCase();
+  if (m.startsWith('image/') || /\.(png|jpe?g|gif|webp|svg)$/.test(n)) return 'image';
+  if (m.includes('pdf') || n.endsWith('.pdf')) return 'pdf';
+  if (m.startsWith('video/') || /\.(mp4|mov|webm|mkv)$/.test(n)) return 'video';
+  return 'file';
+}
+
+function findResourceLocation(fileId, url) {
+  for (const m of (subWsData.lmsModules || [])) {
+    const r = (m.resources || []).find(x => (fileId && x.fileId === fileId) || (url && x.url === url));
+    if (r) return { mod: m, res: r };
+  }
+  return null;
+}
+
+async function syncDriveLibrary() {
+  const btn = document.getElementById('syncDriveLibBtn');
+  const status = document.getElementById('driveLibStatus');
+  const ws = workspaces.find(w => w.id === activeWsId);
+  const folderId = ws ? (ws.driveFolderId || extractDriveFolderId(ws.driveFolderUrl)) : '';
+  if (!globalStorageSettings.driveEnabled || !globalStorageSettings.driveScriptUrl) {
+    alert('Google Drive Apps Script is not configured in Superadmin Panel.');
+    return;
+  }
+  if (!folderId) {
+    alert('Please set a Workspace Google Drive Folder Link first.');
+    return;
+  }
+  btn.disabled = true;
+  btn.textContent = 'Syncing...';
+  status.textContent = 'Fetching files from Google Drive folder...';
+  try {
+    const sep = globalStorageSettings.driveScriptUrl.includes('?') ? '&' : '?';
+    const res = await fetch(`${globalStorageSettings.driveScriptUrl}${sep}action=list&folderId=${encodeURIComponent(folderId)}`);
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || 'Could not list Drive files. Make sure your Apps Script includes doGet(e) from Superadmin Panel.');
+    driveLibraryFiles = Array.isArray(data.files) ? data.files : [];
+    status.innerHTML = `<span style="color:#16a34a;">✅ Found <strong>${driveLibraryFiles.length}</strong> file(s) in Google Drive.</span>`;
+    renderDriveLibrary();
+  } catch (e) {
+    status.innerHTML = `<span style="color:#dc2626;">❌ Sync failed: ${escapeHtml(e.message)}</span>`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '🔄 Sync Drive Files';
+  }
+}
+
+function renderDriveLibrary() {
+  const list = document.getElementById('driveLibList');
+  if (!list) return;
+  if (!driveLibraryFiles.length) {
+    list.innerHTML = '<div class="studio-muted">Click <strong>🔄 Sync Drive Files</strong> to load content from your Google Drive folder.</div>';
+    return;
+  }
+  list.innerHTML = driveLibraryFiles.map((f, idx) => {
+    const type = detectFileType(f.mimeType, f.name);
+    const url = type === 'image' ? (f.directImageUrl || f.viewUrl) : f.viewUrl;
+    const loc = findResourceLocation(f.fileId, url);
+    const isVisible = loc ? (loc.res.visible !== false) : false;
+    const modOpts = (subWsData.lmsModules || []).map(m =>
+      `<option value="${escapeHtml(m.id)}" ${loc && loc.mod.id === m.id ? 'selected' : ''}>${escapeHtml(m.title)}</option>`
+    ).join('');
+
+    return `<div class="lms-res-row" style="flex-wrap:wrap; gap:10px;">
+      <div style="display:flex; align-items:center; gap:10px; min-width:200px; flex:1;">
+        ${type === 'image' && url ? `<img src="${escapeHtml(url)}" style="width:38px; height:38px; object-fit:cover; border-radius:6px; border:1px solid var(--line);">` : ''}
+        <div style="min-width:0;">
+          <span class="badge-pill" style="margin-right:5px;">${escapeHtml(type.toUpperCase())}</span>
+          <a href="${escapeHtml(f.viewUrl)}" target="_blank" style="font-weight:600; color:var(--ink); text-decoration:none;">${escapeHtml(f.name)}</a>
+          <div class="studio-muted" style="font-size:0.72rem;">${loc ? `In: <strong>${escapeHtml(loc.mod.title)}</strong>` : 'Not assigned to any LMS section'}</div>
+        </div>
+      </div>
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <select onchange="assignDriveFileToModule(${idx}, this.value)" style="width:auto; padding:5px 8px; font-size:0.8rem;">
+          <option value="">— Select LMS Section —</option>
+          ${modOpts}
+        </select>
+        <button type="button" class="btn ${isVisible ? '' : 'btn-ghost'}" style="padding:5px 10px; font-size:0.78rem; ${isVisible ? 'background:#16a34a;' : ''}" onclick="toggleDriveFileVisibility(${idx})">
+          ${isVisible ? '👁 Visible in LMS' : '🙈 Hidden'}
+        </button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function ensureDefaultModuleIfEmpty() {
+  if (!subWsData.lmsModules.length) {
+    subWsData.lmsModules.push({ id: 'mod_' + Date.now(), title: 'Module 1: Study Materials', access: 'All Registered', resources: [] });
+  }
+}
+
+function assignDriveFileToModule(fileIdx, targetModId) {
+  const f = driveLibraryFiles[fileIdx];
+  if (!f || !targetModId) return;
+  const type = detectFileType(f.mimeType, f.name);
+  const url = type === 'image' ? (f.directImageUrl || f.viewUrl) : f.viewUrl;
+  const existing = findResourceLocation(f.fileId, url);
+  let wasVisible = true;
+  if (existing) {
+    wasVisible = existing.res.visible !== false;
+    existing.mod.resources = (existing.mod.resources || []).filter(r => r.id !== existing.res.id);
+  }
+  const targetMod = subWsData.lmsModules.find(m => m.id === targetModId);
+  if (targetMod) {
+    targetMod.resources = targetMod.resources || [];
+    targetMod.resources.push({
+      id: 'res_' + Date.now(),
+      fileId: f.fileId,
+      title: f.name,
+      type,
+      url,
+      visible: wasVisible
+    });
+  }
+  saveSubWsData();
+  renderLmsModules();
+  renderDriveLibrary();
+  showToast('Assigned to LMS section!');
+}
+
+function toggleDriveFileVisibility(fileIdx) {
+  const f = driveLibraryFiles[fileIdx];
+  if (!f) return;
+  const type = detectFileType(f.mimeType, f.name);
+  const url = type === 'image' ? (f.directImageUrl || f.viewUrl) : f.viewUrl;
+  const existing = findResourceLocation(f.fileId, url);
+  if (existing) {
+    existing.res.visible = (existing.res.visible === false);
+  } else {
+    ensureDefaultModuleIfEmpty();
+    const firstMod = subWsData.lmsModules[0];
+    firstMod.resources = firstMod.resources || [];
+    firstMod.resources.push({
+      id: 'res_' + Date.now(),
+      fileId: f.fileId,
+      title: f.name,
+      type,
+      url,
+      visible: true
+    });
+  }
+  saveSubWsData();
+  renderLmsModules();
+  renderDriveLibrary();
+}
+
+function toggleLmsResourceVisible(modId, resId) {
+  const mod = subWsData.lmsModules.find(m => m.id === modId);
+  const r = mod && (mod.resources || []).find(x => x.id === resId);
+  if (!r) return;
+  r.visible = (r.visible === false);
+  saveSubWsData();
+  renderLmsModules();
+  renderDriveLibrary();
+}
+
+function moveLmsResource(fromModId, resId, toModId) {
+  if (!toModId || fromModId === toModId) return;
+  const fromMod = subWsData.lmsModules.find(m => m.id === fromModId);
+  const toMod = subWsData.lmsModules.find(m => m.id === toModId);
+  if (!fromMod || !toMod) return;
+  const idx = (fromMod.resources || []).findIndex(x => x.id === resId);
+  if (idx === -1) return;
+  const [item] = fromMod.resources.splice(idx, 1);
+  toMod.resources = toMod.resources || [];
+  toMod.resources.push(item);
+  saveSubWsData();
+  renderLmsModules();
+  renderDriveLibrary();
+  showToast(`Moved to ${toMod.title}`);
+}
+
 function renderLmsModules() {
   renderLmsStorageUI();
+  renderDriveLibrary();
   const list = document.getElementById('lmsModulesList');
   if (!list) return;
   if (!subWsData.lmsModules.length) {
@@ -2761,15 +2966,27 @@ function renderLmsModules() {
       </div>
       ${(mod.resources && mod.resources.length) ? mod.resources.map(r => {
         const isImg = r.type === 'image' || /\.(png|jpe?g|gif|webp)(\?|$)/i.test(r.url || '');
-        return `<div class="lms-res-row" style="align-items:center;">
-          <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+        const isVis = r.visible !== false;
+        const moveOpts = subWsData.lmsModules.map(m =>
+          `<option value="${escapeHtml(m.id)}" ${m.id === mod.id ? 'selected' : ''}>${escapeHtml(m.title)}</option>`
+        ).join('');
+        return `<div class="lms-res-row" style="align-items:center; flex-wrap:wrap; gap:8px; ${isVis ? '' : 'opacity:0.55;'}">
+          <div style="display:flex; align-items:center; gap:10px; min-width:180px; flex:1;">
             ${isImg ? `<img src="${escapeHtml(r.url)}" alt="${escapeHtml(r.title)}" style="width:42px; height:42px; object-fit:cover; border-radius:6px; border:1px solid var(--line); flex-shrink:0;">` : ''}
             <div style="min-width:0;">
               <span class="badge-pill" style="margin-right:6px;">${escapeHtml((r.type || 'link').toUpperCase())}</span>
               <a href="${escapeHtml(r.url)}" target="_blank" style="color:var(--emerald); font-weight:500; text-decoration:none; word-break:break-all;">${escapeHtml(r.title)}</a>
             </div>
           </div>
-          <button type="button" class="ws-icon-btn" onclick="deleteLmsResource('${escapeHtml(mod.id)}','${escapeHtml(r.id)}')" title="Remove">✕</button>
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            <select title="Move to LMS Section" onchange="moveLmsResource('${escapeHtml(mod.id)}','${escapeHtml(r.id)}',this.value)" style="width:auto; padding:4px 6px; font-size:0.76rem;">
+              ${moveOpts}
+            </select>
+            <button type="button" class="btn ${isVis ? '' : 'btn-ghost'}" style="padding:4px 8px; font-size:0.74rem; ${isVis ? 'background:#16a34a;' : ''}" onclick="toggleLmsResourceVisible('${escapeHtml(mod.id)}','${escapeHtml(r.id)}')">
+              ${isVis ? '👁 Visible' : '🙈 Hidden'}
+            </button>
+            <button type="button" class="ws-icon-btn" onclick="deleteLmsResource('${escapeHtml(mod.id)}','${escapeHtml(r.id)}')" title="Remove">✕</button>
+          </div>
         </div>`;
       }).join('') : '<div class="studio-muted">No materials added yet.</div>'}
     </div>
