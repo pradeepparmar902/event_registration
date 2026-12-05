@@ -795,19 +795,19 @@
 
   <!-- LMS & Materials Tab -->
   <div class="mod-panel" id="panel-lms">
-    <div class="studio-card" style="margin-bottom:16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-      <div>
-        <h3 style="margin:0;">📚 LMS &amp; Study Material</h3>
-        <div class="studio-muted">Sync content once in <strong>Master LMS</strong>, grant access to Sub-Workspaces, and connect to Day 1 / Day 2 sections.</div>
-      </div>
-      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-        <div style="display:inline-flex; background:var(--paper); border:1px solid var(--line); border-radius:8px; padding:3px;">
-          <button type="button" class="mod-tab" id="lmsScopeMasterBtn" onclick="switchLmsScope('master')" style="padding:5px 12px; border:none; border-radius:6px; font-size:0.8rem;">🌐 Master LMS</button>
-          <button type="button" class="mod-tab active" id="lmsScopeSubBtn" onclick="switchLmsScope('sub')" style="padding:5px 12px; border:none; border-radius:6px; font-size:0.8rem;">📂 Sub-Workspace LMS</button>
+    <div class="studio-card" style="margin-bottom:16px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <div>
+          <h3 style="margin:0; justify-content:flex-start;">📚 LMS &amp; Study Material</h3>
+          <div class="studio-muted" id="lmsContextBanner">Viewing: <strong>General</strong></div>
         </div>
-        <button type="button" class="btn btn-outline" id="toggleLmsUploadBtn" onclick="toggleLmsUploadCard()">⬆ Upload File / Storage ▾</button>
-        <button type="button" class="btn" onclick="addLmsModule()">+ Add Module / Day</button>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <button type="button" class="btn btn-outline" id="toggleLmsUploadBtn" onclick="toggleLmsUploadCard()">⬆ Upload File / Storage ▾</button>
+          <button type="button" class="btn" id="lmsAddModBtn" onclick="addLmsModule()">+ Add Module / Day</button>
+        </div>
       </div>
+      <!-- Clear Unified LMS Scope & Sub-Workspace Switcher -->
+      <div id="lmsNavPills" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding-top:10px; border-top:1px solid var(--line);"></div>
     </div>
 
     <!-- Workspace Storage & File/Image Upload (Collapsible) -->
@@ -844,7 +844,7 @@
       <div class="studio-card" style="margin-bottom:16px; border-top-color:var(--success);">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
           <div>
-            <h3 style="margin:0; font-size:0.95rem;">🌐 Master LMS Content Library (<span id="masterLmsWsName">Workspace</span>)</h3>
+            <h3 style="margin:0; font-size:0.95rem; justify-content:flex-start;"><span>🌐 Master LMS Content Library — <span id="masterLmsWsName" style="color:var(--emerald);">Workspace</span></span></h3>
             <div class="studio-muted">Sync from Google Drive or add links once, then check which Sub-Workspaces have access.</div>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -862,7 +862,7 @@
       <div class="studio-card" style="margin-bottom:16px; border-top-color:var(--success);">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
           <div>
-            <h3 style="margin:0; font-size:0.95rem;">📂 Available Content from Master LMS (for <span id="subWsLmsName">General</span>)</h3>
+            <h3 style="margin:0; font-size:0.95rem; justify-content:flex-start;"><span>📂 Available Content from Master LMS (for <span id="subWsLmsName" style="color:var(--emerald);">General</span>)</span></h3>
             <div class="studio-muted">Only items granted access to this Sub-Workspace appear here. Assign them to Day 1 / Day 2 sections below.</div>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -1533,11 +1533,21 @@ function renderWorkspaceSelect() {
   });
 
   subList.innerHTML = '';
+  const inMasterLms = (activeModuleTab === 'lms' && activeLmsScope === 'master');
   activeWs.subWorkspaces.forEach(sub => {
-    const isAct = sub.id === activeSubWsId;
+    const isAct = !inMasterLms && (sub.id === activeSubWsId);
     const item = document.createElement('div');
     item.className = 'subws-item' + (isAct ? ' active' : '');
-    item.onclick = () => switchSubWorkspace(sub.id);
+    item.onclick = () => {
+      if (activeModuleTab === 'lms' && activeLmsScope === 'master') activeLmsScope = 'sub';
+      if (sub.id === activeSubWsId) {
+        renderWorkspaceSelect();
+        renderLmsNavPills();
+        if (activeModuleTab === 'lms') switchLmsScope('sub');
+      } else {
+        switchSubWorkspace(sub.id);
+      }
+    };
     item.innerHTML = `
       <span class="ws-name" title="${escapeHtml(sub.name)}">↳ ${escapeHtml(sub.name)}</span>
       <div class="ws-item-actions">
@@ -2584,16 +2594,17 @@ function switchModuleTab(tab) {
   });
   if (tab === 'registrations') refreshRegistrationsTab();
   if (tab === 'whatsapp') { checkStudioWaStatus(); renderWaTemplates(); }
-  if (tab === 'lms') { renderMasterLms(); renderLmsModules(); }
+  if (tab === 'lms') { renderLmsNavPills(); renderMasterLms(); renderLmsModules(); }
   if (tab === 'attendance') { populateAttSessions(); loadAttendanceAttendees(); }
   if (tab === 'notes') renderSubWsNotes();
+  renderWorkspaceSelect();
 }
 
 function refreshAllModuleTabs() {
   loadSubWsData();
   if (activeModuleTab === 'registrations') refreshRegistrationsTab();
   if (activeModuleTab === 'whatsapp') { checkStudioWaStatus(); renderWaTemplates(); }
-  if (activeModuleTab === 'lms') { renderMasterLms(); renderLmsModules(); }
+  if (activeModuleTab === 'lms') { renderLmsNavPills(); renderMasterLms(); renderLmsModules(); }
   if (activeModuleTab === 'attendance') { populateAttSessions(); loadAttendanceAttendees(); }
   if (activeModuleTab === 'notes') renderSubWsNotes();
 }
@@ -2922,14 +2933,52 @@ async function uploadLmsFile() {
 
 let activeLmsScope = 'sub';
 
+function renderLmsNavPills() {
+  const pillsEl = document.getElementById('lmsNavPills');
+  const bannerEl = document.getElementById('lmsContextBanner');
+  const addModBtn = document.getElementById('lmsAddModBtn');
+  const ws = workspaces.find(w => w.id === activeWsId);
+  if (!pillsEl || !ws) return;
+
+  const subs = Array.isArray(ws.subWorkspaces) ? ws.subWorkspaces : [];
+  const activeSub = subs.find(s => s.id === activeSubWsId) || subs[0];
+
+  if (bannerEl) {
+    bannerEl.innerHTML = activeLmsScope === 'master'
+      ? `Currently viewing: <strong style="color:#059669;">🌐 Master LMS (${escapeHtml(ws.name)})</strong> — Workspace-wide library`
+      : `Currently viewing: <strong style="color:var(--emerald);">📂 ${escapeHtml(ws.name)} / ${escapeHtml(activeSub ? activeSub.name : '')}</strong>`;
+  }
+  if (addModBtn) {
+    addModBtn.style.display = activeLmsScope === 'master' ? 'none' : 'inline-flex';
+  }
+
+  let html = `<button type="button" class="mod-tab ${activeLmsScope === 'master' ? 'active' : ''}" onclick="switchLmsScope('master')" style="${activeLmsScope === 'master' ? 'background:var(--grad-success);' : ''}">🌐 Master LMS (All)</button>`;
+  html += `<span style="color:var(--line); font-weight:700;">|</span>`;
+  html += `<span class="studio-muted" style="font-size:0.76rem; font-weight:600;">Sub-Workspaces:</span>`;
+  subs.forEach(s => {
+    const isSel = activeLmsScope === 'sub' && s.id === activeSubWsId;
+    html += `<button type="button" class="mod-tab ${isSel ? 'active' : ''}" onclick="selectSubWsInLms('${escapeHtml(s.id)}')">📂 ${escapeHtml(s.name)}</button>`;
+  });
+  pillsEl.innerHTML = html;
+}
+
+function selectSubWsInLms(subId) {
+  activeLmsScope = 'sub';
+  if (subId !== activeSubWsId) {
+    switchSubWorkspace(subId);
+  } else {
+    switchLmsScope('sub');
+  }
+}
+
 function switchLmsScope(scope) {
   activeLmsScope = scope === 'master' ? 'master' : 'sub';
-  document.getElementById('lmsScopeMasterBtn')?.classList.toggle('active', activeLmsScope === 'master');
-  document.getElementById('lmsScopeSubBtn')?.classList.toggle('active', activeLmsScope === 'sub');
   const mView = document.getElementById('masterLmsView');
   const sView = document.getElementById('subWsLmsView');
   if (mView) mView.style.display = activeLmsScope === 'master' ? 'block' : 'none';
   if (sView) sView.style.display = activeLmsScope === 'sub' ? 'block' : 'none';
+  renderLmsNavPills();
+  renderWorkspaceSelect();
   if (activeLmsScope === 'master') renderMasterLms();
   else { renderDriveLibrary(); renderLmsModules(); }
 }
