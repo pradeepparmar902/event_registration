@@ -800,13 +800,14 @@
         <h3 style="margin:0;">📚 LMS &amp; Study Material</h3>
         <div class="studio-muted">Organize modules, PDFs, Google Drive links, images, and video recordings for this sub-workspace.</div>
       </div>
-      <div style="display:flex; gap:8px;">
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="btn btn-outline" id="toggleLmsUploadBtn" onclick="toggleLmsUploadCard()">⬆ Upload File / Storage ▾</button>
         <button type="button" class="btn" onclick="addLmsModule()">+ Add Module / Day</button>
       </div>
     </div>
 
-    <!-- Workspace Storage & File/Image Upload -->
-    <div class="studio-card" style="margin-bottom:16px; border-top-color:var(--accent-2);">
+    <!-- Workspace Storage & File/Image Upload (Collapsible) -->
+    <div class="studio-card" id="lmsStorageCard" style="display:none; margin-bottom:16px; border-top-color:var(--accent-2);">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
         <h3 style="margin:0; font-size:0.95rem;">☁ Workspace Storage &amp; File / Image Upload</h3>
         <span class="badge-pill blue" id="lmsStorageStatusBadge">Checking storage...</span>
@@ -2622,6 +2623,15 @@ function deleteWaTemplate(id) {
 
 /* ── 3. LMS & Study Material Tab + Storage ── */
 let globalStorageSettings = { driveEnabled: false, driveScriptUrl: '', cloudEnabled: false, cloudUploadUrl: '', cloudToken: '', defaultProvider: 'google_drive' };
+
+function toggleLmsUploadCard() {
+  const card = document.getElementById('lmsStorageCard');
+  const btn = document.getElementById('toggleLmsUploadBtn');
+  if (!card || !btn) return;
+  const isOpen = card.style.display !== 'none';
+  card.style.display = isOpen ? 'none' : 'block';
+  btn.textContent = isOpen ? '⬆ Upload File / Storage ▾' : '⬆ Upload File / Storage ▴';
+}
 
 function extractDriveFolderId(urlOrId) {
   const s = String(urlOrId || '').trim();
