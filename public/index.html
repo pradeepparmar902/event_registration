@@ -272,6 +272,8 @@
     flex-direction: column;
     gap: 22px;
     box-shadow: 2px 0 12px rgba(15,23,42,0.03);
+    max-height: calc(100vh - 58px);
+    overflow-y: auto;
   }
   .ws-block-head {
     display: flex;
@@ -484,9 +486,10 @@
   <aside class="ws-sidebar" aria-label="Workspace Navigation">
     <div>
       <div class="ws-block-head">
-        <span class="ws-block-title">Workspaces (Trainers)</span>
+        <span class="ws-block-title">Workspaces <span id="wsCountBadge" style="opacity:0.7;"></span></span>
         <button type="button" class="ws-add-btn" onclick="createNewWorkspace()" title="Create New Workspace">+ New</button>
       </div>
+      <input type="text" id="wsSearchInput" placeholder="🔍 Filter workspaces..." oninput="renderWorkspaceSelect()" style="padding:6px 10px; font-size:0.78rem; margin-bottom:8px; border-radius:7px;">
       <div class="ws-list" id="workspaceList"></div>
     </div>
 
@@ -937,15 +940,67 @@ function initAuth() {
          }
       }
 
-      // LOAD BUILDER DATA FROM FIRESTORE
+      // LOAD & MERGE BUILDER DATA FROM FIRESTORE
       if (docSnap && docSnap.exists) {
           const userData = docSnap.data();
           let needsReload = false;
+          let recoveredMissing = false;
+
+          // Merge remote workspaces with any local workspaces so none are lost
           if (userData.workspaces_json) {
-              workspaces = JSON.parse(userData.workspaces_json);
-              localStorage.setItem('form_workspaces', userData.workspaces_json);
-              needsReload = true;
+              try {
+                  const remoteWs = JSON.parse(userData.workspaces_json);
+                  if (Array.isArray(remoteWs)) {
+                      const localWs = Array.isArray(workspaces) ? workspaces : [];
+                      const byId = new Map();
+                      remoteWs.forEach(w => { if (w && w.id) byId.set(w.id, w); });
+                      localWs.forEach(w => {
+                          if (w && w.id && !byId.has(w.id)) {
+                              byId.set(w.id, w);
+                              recoveredMissing = true;
+                          }
+                      });
+                      workspaces = Array.from(byId.values());
+                      needsReload = true;
+                  }
+              } catch(e) {}
           }
+
+          // Recover any orphaned store_ws_* keys from Firestore or localStorage
+          const knownIds = new Set(workspaces.map(w => w.id));
+          Object.keys(userData).forEach(k => {
+              if (k.startsWith('store_')) {
+                  const wsKey = k.replace('store_', '');
+                  const localKey = wsKey === 'default' ? 'eventFormBuilderStore' : ('eventFormBuilderStore_' + wsKey);
+                  localStorage.setItem(localKey, userData[k]);
+                  needsReload = true;
+                  if (!wsKey.includes('__') && !knownIds.has(wsKey)) {
+                      knownIds.add(wsKey);
+                      workspaces.push({ id: wsKey, name: wsKey === 'default' ? 'My Workspace' : ('Workspace ' + wsKey.slice(-4)), subWorkspaces: [{id:'main', name:'General'}] });
+                      recoveredMissing = true;
+                  }
+              } else if (k.startsWith('subwsdata_')) {
+                  const swKey = k.replace('subwsdata_', '');
+                  localStorage.setItem('subws_data_' + swKey, userData[k]);
+                  needsReload = true;
+              }
+          });
+
+          for (let i = 0; i < localStorage.length; i++) {
+              const lk = localStorage.key(i);
+              if (lk && lk.startsWith('eventFormBuilderStore_') && !lk.includes('__')) {
+                  const wsKey = lk.replace('eventFormBuilderStore_', '');
+                  if (!knownIds.has(wsKey)) {
+                      knownIds.add(wsKey);
+                      workspaces.push({ id: wsKey, name: 'Workspace ' + wsKey.slice(-4), subWorkspaces: [{id:'main', name:'General'}] });
+                      recoveredMissing = true;
+                      needsReload = true;
+                  }
+              }
+          }
+
+          localStorage.setItem('form_workspaces', JSON.stringify(workspaces));
+
           if (userData.active_workspace_id) {
               activeWsId = userData.active_workspace_id;
               localStorage.setItem('active_workspace_id', activeWsId);
@@ -961,18 +1016,6 @@ function initAuth() {
           }
           ensureWorkspacesStructure();
           updateActiveStoreKeys();
-          Object.keys(userData).forEach(k => {
-              if (k.startsWith('store_')) {
-                  const wsKey = k.replace('store_', '');
-                  const localKey = wsKey === 'default' ? 'eventFormBuilderStore' : ('eventFormBuilderStore_' + wsKey);
-                  localStorage.setItem(localKey, userData[k]);
-                  needsReload = true;
-              } else if (k.startsWith('subwsdata_')) {
-                  const swKey = k.replace('subwsdata_', '');
-                  localStorage.setItem('subws_data_' + swKey, userData[k]);
-                  needsReload = true;
-              }
-          });
           
           if (needsReload) {
               store = { events:{}, order:[], activeId:null };
@@ -983,6 +1026,7 @@ function initAuth() {
               buildPreview();
               updateVariablePanel();
               refreshAllModuleTabs();
+              if (recoveredMissing) syncToFirestore();
           }
       }
 
@@ -1174,9 +1218,12 @@ function renderWorkspaceSelect() {
 
   if (crumb) crumb.textContent = `${activeWs.name} / ${activeSub.name}`;
   if (subTitle) subTitle.textContent = activeSub.name;
+  const countBadge = document.getElementById('wsCountBadge');
+  if (countBadge) countBadge.textContent = `(${workspaces.length})`;
+  const q = (document.getElementById('wsSearchInput')?.value || '').trim().toLowerCase();
 
   wsList.innerHTML = '';
-  workspaces.forEach(ws => {
+  workspaces.filter(ws => !q || (ws.name || '').toLowerCase().includes(q)).forEach(ws => {
     const isAct = ws.id === activeWsId;
     const item = document.createElement('div');
     item.className = 'ws-item' + (isAct ? ' active' : '');
@@ -1336,7 +1383,7 @@ async function syncToFirestore() {
        active_subworkspace_id: activeSubWsId
    };
    try {
-       await window.db.collection('users').doc(currentUser.uid).update(updates);
+       await window.db.collection('users').doc(currentUser.uid).set(updates, { merge: true });
    } catch(e) {}
 }
 
