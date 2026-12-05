@@ -2646,9 +2646,13 @@ async function saveSubWsData() {
         allowedUserIds: m.allowedUserIds || [],
         resources: (m.resources || []).filter(r => r.visible !== false && !isMasterItemHidden(r.fileId, r.url))
       }));
+      const ws = workspaces.find(w => w.id === activeWsId);
+      const sub = ws && (ws.subWorkspaces || []).find(s => s.id === activeSubWsId);
       const genEvents = Object.values(store.events || {}).filter(e => e && e.generated && e.slug);
       await Promise.all(genEvents.map(ev =>
         window.db.collection('events').doc(ev.slug).set({
+          workspaceName: ws ? ws.name : '',
+          subWorkspaceName: sub ? sub.name : '',
           lmsModules: publicLms,
           publicNotes: subWsData.publicNotes || []
         }, { merge: true })
