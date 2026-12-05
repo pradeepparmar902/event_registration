@@ -2847,14 +2847,23 @@ async function syncDriveLibrary() {
   status.textContent = 'Fetching files from Google Drive folder...';
   try {
     const sep = globalStorageSettings.driveScriptUrl.includes('?') ? '&' : '?';
-    const res = await fetch(`${globalStorageSettings.driveScriptUrl}${sep}action=list&folderId=${encodeURIComponent(folderId)}`);
-    const data = await res.json();
-    if (!data.ok) throw new Error(data.error || 'Could not list Drive files. Make sure your Apps Script includes doGet(e) from Superadmin Panel.');
+    let data;
+    try {
+      const res = await fetch(`${globalStorageSettings.driveScriptUrl}${sep}action=list&folderId=${encodeURIComponent(folderId)}`);
+      data = await res.json();
+    } catch (getErr) {
+      const resPost = await fetch(globalStorageSettings.driveScriptUrl, {
+        method: 'POST',
+        body: JSON.stringify({ action: 'list', folderId })
+      });
+      data = await resPost.json();
+    }
+    if (!data.ok) throw new Error(data.error || 'Could not list Drive files.');
     driveLibraryFiles = Array.isArray(data.files) ? data.files : [];
     status.innerHTML = `<span style="color:#16a34a;">✅ Found <strong>${driveLibraryFiles.length}</strong> file(s) in Google Drive.</span>`;
     renderDriveLibrary();
   } catch (e) {
-    status.innerHTML = `<span style="color:#dc2626;">❌ Sync failed: ${escapeHtml(e.message)}</span>`;
+    status.innerHTML = `<span style="color:#dc2626;">❌ Sync failed: ${escapeHtml(e.message)}. Make sure you copied the updated Google Apps Script from <strong>Superadmin Panel</strong> and deployed a <strong>New version</strong> with access set to <strong>Anyone</strong>.</span>`;
   } finally {
     btn.disabled = false;
     btn.textContent = '🔄 Sync Drive Files';

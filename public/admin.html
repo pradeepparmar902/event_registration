@@ -606,6 +606,9 @@
 function doPost(e) {
   try {
     var payload = JSON.parse(e.postData.contents);
+    if (payload.action === 'list') {
+      return doGet({ parameter: { action: 'list', folderId: payload.folderId || '' } });
+    }
     var folderId = payload.folderId;
     var folder = folderId ? DriveApp.getFolderById(folderId) : DriveApp.getRootFolder();
     var bytes = Utilities.base64Decode(payload.base64Data);
