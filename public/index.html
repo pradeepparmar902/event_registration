@@ -40,7 +40,9 @@
   html,body{height:100%;margin:0}
   html{scroll-padding-top:env(safe-area-inset-top,0px)}
   body{
-    background:var(--paper); color:var(--ink);
+    background: linear-gradient(135deg, #eef2ff 0%, #f0f9ff 52%, #ecfdf5 100%);
+    background-attachment: fixed;
+    color:var(--ink);
     font-family:'Inter', -apple-system, sans-serif;
     -webkit-font-smoothing:antialiased;
   }
@@ -243,7 +245,8 @@
     min-height: calc(100vh - 58px);
   }
   .ws-sidebar {
-    background: var(--card);
+    background: rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(8px);
     border-right: 1px solid var(--line);
     padding: 20px 14px;
     display: flex;
@@ -342,7 +345,8 @@
   }
 
   .wrap { max-width: none; margin: 0; }
-  .pane.left { background: var(--card); }
+  .pane.left { background: rgba(255, 255, 255, 0.92); }
+  .pane.right { background: linear-gradient(180deg, rgba(238,242,255,0.65) 0%, rgba(236,253,245,0.55) 100%); }
   @media (max-width: 1080px) {
     .app-shell { grid-template-columns: 1fr; }
     .ws-sidebar {
@@ -359,7 +363,7 @@
     display: flex;
     flex-direction: column;
     min-width: 0;
-    background: var(--paper);
+    background: transparent;
   }
   .module-tabs {
     display: flex;
