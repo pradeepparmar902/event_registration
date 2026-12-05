@@ -1310,12 +1310,14 @@ function renderWorkspaceSelect() {
     item.onclick = () => switchWorkspace(ws.id);
 
     const initials = (ws.name || 'W').trim().slice(0, 2).toUpperCase();
+    const hasDrive = !!(ws.driveFolderId || ws.driveFolderUrl);
     item.innerHTML = `
       <div class="ws-item-main">
         <span class="ws-avatar">${escapeHtml(initials)}</span>
         <span class="ws-name" title="${escapeHtml(ws.name)}">${escapeHtml(ws.name)}</span>
       </div>
       <div class="ws-item-actions">
+        <button type="button" class="ws-icon-btn" title="${hasDrive ? 'Google Drive Linked — Click to update' : 'Set Google Drive Folder Link'}" style="${hasDrive ? 'color:#16a34a;' : ''}" onclick="event.stopPropagation(); setWorkspaceDriveFolder('${escapeHtml(ws.id)}')">📁</button>
         <button type="button" class="ws-icon-btn" title="Rename Workspace" onclick="event.stopPropagation(); renameWorkspace('${escapeHtml(ws.id)}')">✏</button>
       </div>
     `;
@@ -1368,6 +1370,30 @@ function createNewWorkspace() {
       activeSubWsId = 'main';
       reloadActiveStoreAndUI();
   }
+}
+
+function setWorkspaceDriveFolder(targetId) {
+  const id = targetId || activeWsId;
+  const ws = workspaces.find(w => w.id === id);
+  if (!ws) return;
+  const raw = prompt(`Google Drive Folder Link for "${ws.name}":`, ws.driveFolderUrl || '');
+  if (raw === null) return;
+  ws.driveFolderUrl = raw.trim();
+  ws.driveFolderId = extractDriveFolderId(ws.driveFolderUrl);
+  localStorage.setItem('form_workspaces', JSON.stringify(workspaces));
+  renderWorkspaceSelect();
+  renderLmsStorageUI();
+  if (currentUser && window.db) {
+    window.db.collection('users').doc(currentUser.uid).set({ workspaces_json: JSON.stringify(workspaces) }, { merge: true }).catch(() => {});
+    window.db.collection('workspaces').doc(ws.id).set({
+      id: ws.id,
+      name: ws.name,
+      driveFolderUrl: ws.driveFolderUrl,
+      driveFolderId: ws.driveFolderId,
+      updatedAt: new Date().toISOString()
+    }, { merge: true }).catch(() => {});
+  }
+  showToast(ws.driveFolderId ? 'Google Drive folder linked!' : 'Drive link updated');
 }
 
 function renameWorkspace(targetId) {

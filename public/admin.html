@@ -260,7 +260,7 @@
                 box.innerHTML = 'No shared workspaces registered yet. Click <strong>🔄 Import User Workspaces</strong> to pull existing workspaces from user profiles.';
                 return;
             }
-            let html = '<table><thead><tr><th>Workspace</th><th>Owner</th><th>Users With Access</th><th>Actions</th></tr></thead><tbody>';
+            let html = '<table><thead><tr><th>Workspace</th><th>Owner</th><th>Google Drive Folder</th><th>Users With Access</th><th>Actions</th></tr></thead><tbody>';
             allWorkspaces.forEach(w => {
                 const ownerLabel = resolveUserLabel(w.ownerUid, w.ownerEmail);
                 const allowed = Array.isArray(w.allowedUids) ? w.allowedUids : [];
@@ -269,12 +269,17 @@
                         <button onclick="removeUserFromWs('${esc(w.id)}','${esc(uid)}')" title="Remove access" style="border:none; background:none; color:#dc2626; cursor:pointer; font-weight:700; margin-left:3px;">×</button>
                       </span>`).join('')
                     : '<span style="color:var(--muted); font-size:0.8rem;">No users assigned</span>';
+                const driveBadge = w.driveFolderId
+                    ? `<a href="${esc(w.driveFolderUrl || ('https://drive.google.com/drive/folders/' + w.driveFolderId))}" target="_blank" class="ws-pill" style="background:#dcfce7; color:#15803d; border-color:#bbf7d0; text-decoration:none;">✅ Linked</a>`
+                    : `<span style="color:var(--muted); font-size:0.8rem;">Not set</span>`;
 
                 html += `<tr>
                     <td><strong>${esc(w.name || w.id)}</strong></td>
                     <td><span class="ws-pill" style="background:#f5f3ff; color:#6d28d9; border-color:#ddd6fe;">👑 ${esc(ownerLabel)}</span></td>
+                    <td>${driveBadge}</td>
                     <td>${memberPills}</td>
                     <td style="display:flex; gap:6px; flex-wrap:wrap;">
+                        <button class="btn btn-outline" style="padding:4px 8px; font-size:0.8rem;" onclick="setAdminWsDriveLink('${esc(w.id)}')">📁 Drive Link</button>
                         <button class="btn btn-outline" style="padding:4px 8px; font-size:0.8rem;" onclick="openWsMembersModal('${esc(w.id)}')">👥 Give / Remove Access</button>
                         <button class="btn btn-danger" style="padding:4px 8px; font-size:0.8rem;" onclick="deleteAdminWorkspace('${esc(w.id)}','${esc(w.name || w.id)}')">🗑 Delete</button>
                     </td>
@@ -285,6 +290,22 @@
         } catch (e) {
             box.innerHTML = `<span style="color:red">Error loading workspaces: ${e.message}</span>`;
         }
+    }
+
+    async function setAdminWsDriveLink(wsId) {
+        const w = allWorkspaces.find(x => x.id === wsId);
+        if (!w) return;
+        const raw = prompt(`Google Drive Folder URL for "${w.name || w.id}":`, w.driveFolderUrl || '');
+        if (raw === null) return;
+        const url = raw.trim();
+        const m = url.match(/\/folders\/([a-zA-Z0-9_-]+)/) || url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+        const folderId = m ? m[1] : (/^[a-zA-Z0-9_-]{10,}$/.test(url) ? url : '');
+        await db.collection("workspaces").doc(wsId).set({
+            driveFolderUrl: url,
+            driveFolderId: folderId,
+            updatedAt: new Date().toISOString()
+        }, { merge: true });
+        await loadWorkspacesRegistry();
     }
 
     async function removeUserFromWs(wsId, uid) {
