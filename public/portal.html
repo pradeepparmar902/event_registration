@@ -407,6 +407,15 @@
       return m ? `https://lh3.googleusercontent.com/d/${m[1]}` : s;
     }
 
+    function getDownloadUrl(r) {
+      if (!r) return '';
+      const url = String(r.url || '').trim();
+      const m = url.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/) || url.match(/drive\.google\.com\/open\?id=([a-zA-Z0-9_-]+)/) || url.match(/lh3\.googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/);
+      const fid = r.fileId || (m ? m[1] : '');
+      if (fid) return `https://drive.google.com/uc?export=download&id=${fid}`;
+      return url;
+    }
+
     function getProgressKey() {
       return `lms_progress_${slug}_${currentReg ? currentReg.id : 'anon'}`;
     }
@@ -643,15 +652,16 @@
       const isDirectVid = /\.(mp4|webm|ogg)(\?|$)/i.test(url);
       const dm = url.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
       const ytId = extractYtId(url);
+      const noDlAttrs = r.allowDownload ? '' : 'controlsList="nodownload" oncontextmenu="return false;"';
       if (isImg) {
-        return `<img src="${esc(getDriveImg(url))}" style="max-width:100%; max-height:420px; object-fit:contain;">`;
+        return `<img src="${esc(getDriveImg(url))}" ${r.allowDownload ? '' : 'oncontextmenu="return false;"'} style="max-width:100%; max-height:420px; object-fit:contain;">`;
       }
       if (isDirectVid) {
-        return `<video id="portalVideoEl" controls style="width:100%; max-height:440px; background:#000;" src="${esc(url)}" onloadedmetadata="if(${sec}>0){this.currentTime=${sec};}" ontimeupdate="syncVideoTimeToInput(this)"></video>`;
+        return `<video id="portalVideoEl" controls ${noDlAttrs} style="width:100%; max-height:440px; background:#000;" src="${esc(url)}" onloadedmetadata="if(${sec}>0){this.currentTime=${sec};}" ontimeupdate="syncVideoTimeToInput(this)"></video>`;
       }
       if (dm && r.type === 'video') {
         const directDriveVid = `https://drive.google.com/uc?export=download&id=${esc(dm[1])}`;
-        return `<video id="portalVideoEl" controls style="width:100%; max-height:440px; background:#000;" src="${directDriveVid}" onloadedmetadata="if(${sec}>0){this.currentTime=${sec};}" ontimeupdate="syncVideoTimeToInput(this)" onerror="fallbackDriveIframe('${esc(dm[1])}', ${sec})"></video>`;
+        return `<video id="portalVideoEl" controls ${noDlAttrs} style="width:100%; max-height:440px; background:#000;" src="${directDriveVid}" onloadedmetadata="if(${sec}>0){this.currentTime=${sec};}" ontimeupdate="syncVideoTimeToInput(this)" onerror="fallbackDriveIframe('${esc(dm[1])}', ${sec})"></video>`;
       }
       if (dm) {
         const tParam = sec > 0 ? `?t=${sec}` : '';
@@ -740,10 +750,11 @@
                   <span class="pill" style="margin-right:6px;">${cur ? esc((cur.type || 'link').toUpperCase()) : 'EMPTY'}</span>
                   <strong style="font-size:1rem;">${cur ? esc(cur.title) : 'No material selected'}</strong>
                 </div>
-                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
                   ${cur ? `<button type="button" class="btn ${viewedMap[getLessonKey(mod.id, cur.id)] ? '' : 'btn-outline'}" style="padding:5px 12px; font-size:0.78rem; ${viewedMap[getLessonKey(mod.id, cur.id)] ? 'background:#10b981;' : 'border-color:#10b981; color:#059669;'}" onclick="toggleResourceCompleted('${esc(mod.id)}','${esc(cur.id)}')">${viewedMap[getLessonKey(mod.id, cur.id)] ? '✅ Completed' : '✔ Mark as Completed'}</button>` : ''}
+                  ${cur && cur.allowDownload ? `<a href="${esc(getDownloadUrl(cur))}" download target="_blank" rel="noopener noreferrer" class="btn" style="padding:5px 12px; font-size:0.78rem; background:#0284c7;">⬇ Download</a>` : (cur ? '<span class="pill" style="background:#f1f5f9; color:#64748b;">🔒 View Only</span>' : '')}
                   ${cur ? `<button type="button" class="btn btn-outline" style="padding:5px 10px; font-size:0.78rem;" onclick="togglePlayerFullscreen()">⛶ Fullscreen</button>` : ''}
-                  ${cur ? `<a href="${esc(cur.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="padding:5px 10px; font-size:0.78rem;">↗ Open in New Tab</a>` : ''}
+                  ${cur && cur.allowDownload ? `<a href="${esc(cur.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="padding:5px 10px; font-size:0.78rem;">↗ Open in New Tab</a>` : ''}
                 </div>
               </div>
               <div class="player-viewport" id="playerViewport">${buildEmbedHtml(cur, activeSeekSec)}</div>

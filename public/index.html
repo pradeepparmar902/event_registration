@@ -1001,9 +1001,14 @@
         <label class="field-label">URL (Google Drive, YouTube, or direct link)</label>
         <input type="url" id="lmsLinkUrlInput" placeholder="https://...">
       </div>
-      <label style="display:flex; align-items:center; gap:8px; font-size:0.84rem; font-weight:600; cursor:pointer;">
-        <input type="checkbox" id="lmsLinkVisibleChk" checked> Visible in User LMS immediately
-      </label>
+      <div style="display:flex; gap:14px; flex-wrap:wrap;">
+        <label style="display:flex; align-items:center; gap:8px; font-size:0.84rem; font-weight:600; cursor:pointer;">
+          <input type="checkbox" id="lmsLinkVisibleChk" checked> Visible in User LMS
+        </label>
+        <label style="display:flex; align-items:center; gap:8px; font-size:0.84rem; font-weight:600; cursor:pointer;">
+          <input type="checkbox" id="lmsLinkDownloadChk"> Allow Download (Practice File)
+        </label>
+      </div>
     </div>
     <div class="ws-modal-foot">
       <button type="button" class="btn btn-ghost" onclick="closeLmsAddLinkModal()">Cancel</button>
@@ -3568,6 +3573,16 @@ function toggleLmsResourceVisible(modId, resId) {
   renderDriveLibrary();
 }
 
+function toggleLmsResourceDownload(modId, resId) {
+  const mod = subWsData.lmsModules.find(m => m.id === modId);
+  const r = mod && (mod.resources || []).find(x => x.id === resId);
+  if (!r) return;
+  r.allowDownload = !r.allowDownload;
+  saveSubWsData();
+  renderLmsModules();
+  showToast(r.allowDownload ? 'Download enabled for users' : 'Set to View Only');
+}
+
 function moveLmsResource(fromModId, resId, toModId) {
   if (!toModId || fromModId === toModId) return;
   const fromMod = subWsData.lmsModules.find(m => m.id === fromModId);
@@ -3634,6 +3649,9 @@ function renderLmsModules() {
             <select title="Move to LMS Section" onchange="moveLmsResource('${escapeHtml(mod.id)}','${escapeHtml(r.id)}',this.value)" style="width:auto; padding:4px 6px; font-size:0.76rem;">
               ${moveOpts}
             </select>
+            <button type="button" class="btn ${r.allowDownload ? '' : 'btn-ghost'}" style="padding:4px 8px; font-size:0.74rem; ${r.allowDownload ? 'background:#0284c7;' : ''}" onclick="toggleLmsResourceDownload('${escapeHtml(mod.id)}','${escapeHtml(r.id)}')" title="Allow users to download or restrict to View Only">
+              ${r.allowDownload ? '⬇ Downloadable' : '🔒 View Only'}
+            </button>
             <button type="button" class="btn ${isVis ? '' : 'btn-ghost'}" style="padding:4px 8px; font-size:0.74rem; ${isVis ? 'background:#16a34a;' : ''}" onclick="toggleLmsResourceVisible('${escapeHtml(mod.id)}','${escapeHtml(r.id)}')">
               ${isVis ? '👁 Visible' : '🙈 Hidden'}
             </button>
@@ -3791,6 +3809,7 @@ function addLmsResource(modId) {
   document.getElementById('lmsLinkTypeSel').value = 'pdf';
   document.getElementById('lmsLinkUrlInput').value = '';
   document.getElementById('lmsLinkVisibleChk').checked = true;
+  document.getElementById('lmsLinkDownloadChk').checked = false;
   document.getElementById('lmsAddLinkModal').classList.add('open');
 }
 
@@ -3806,9 +3825,10 @@ function saveLmsAddLink() {
   const type = document.getElementById('lmsLinkTypeSel').value;
   const url = (document.getElementById('lmsLinkUrlInput').value || '').trim();
   const visible = document.getElementById('lmsLinkVisibleChk').checked;
+  const allowDownload = document.getElementById('lmsLinkDownloadChk').checked;
   if (!title || !url) { alert('Please enter both Title and URL.'); return; }
   mod.resources = mod.resources || [];
-  mod.resources.push({ id: 'res_' + Date.now(), title, type, url, visible });
+  mod.resources.push({ id: 'res_' + Date.now(), title, type, url, visible, allowDownload });
   closeLmsAddLinkModal();
   saveSubWsData();
   renderLmsModules();
