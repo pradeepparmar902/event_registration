@@ -202,27 +202,179 @@
     cursor: pointer; color: var(--emerald); transition: all 0.15s ease;
   }
   .var-btn:hover { background: var(--emerald); color: white; border-style: solid; }
+
+  /* ── Professional Trainer Layout: Topbar + Workspace Sidebar ── */
+  .topbar {
+    justify-content: space-between;
+    align-items: center;
+    background: var(--card);
+    padding: 12px 24px calc(12px + env(safe-area-inset-top,0px));
+    position: sticky;
+    top: 0;
+    z-index: 30;
+  }
+  .topbar-left { display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; }
+  .topbar-right { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .ws-crumb {
+    font-size: 0.78rem; font-weight: 500; color: var(--emerald);
+    background: rgba(37,99,235,0.08); border: 1px solid rgba(37,99,235,0.2);
+    padding: 4px 10px; border-radius: 999px;
+  }
+
+  .app-shell {
+    display: grid;
+    grid-template-columns: 270px 1fr;
+    max-width: 1460px;
+    margin: 0 auto;
+    min-height: calc(100vh - 58px);
+  }
+  .ws-sidebar {
+    background: var(--card);
+    border-right: 1px solid var(--line);
+    padding: 20px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+  .ws-block-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    padding: 0 4px;
+  }
+  .ws-block-title {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+  }
+  .ws-add-btn {
+    background: transparent;
+    border: 1px solid var(--line);
+    color: var(--emerald);
+    border-radius: 6px;
+    padding: 3px 8px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
+  .ws-add-btn:hover { background: rgba(37,99,235,0.08); border-color: var(--emerald); }
+
+  .ws-list { display: flex; flex-direction: column; gap: 4px; }
+  .ws-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 9px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: all 0.15s ease;
+    font-size: 0.86rem;
+    color: var(--ink);
+  }
+  .ws-item:hover { background: var(--line-soft); }
+  .ws-item.active {
+    background: rgba(37,99,235,0.1);
+    border-color: rgba(37,99,235,0.28);
+    color: var(--emerald);
+    font-weight: 600;
+  }
+  .ws-item-main { display:flex; align-items:center; gap:9px; min-width:0; flex:1; }
+  .ws-avatar {
+    width: 26px; height: 26px; border-radius: 6px;
+    background: var(--line-soft); color: var(--muted);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.75rem; font-weight: 700; flex-shrink: 0;
+  }
+  .ws-item.active .ws-avatar { background: var(--emerald); color: #fff; }
+  .ws-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ws-item-actions { display:flex; align-items:center; gap:2px; opacity:0.65; }
+  .ws-item:hover .ws-item-actions, .ws-item.active .ws-item-actions { opacity:1; }
+  .ws-icon-btn {
+    border: none; background: none; color: var(--muted); cursor: pointer;
+    padding: 3px 5px; border-radius: 4px; font-size: 0.78rem; line-height: 1;
+  }
+  .ws-icon-btn:hover { background: var(--line); color: var(--ink); }
+
+  .subws-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 10px 7px 12px;
+    border-radius: 7px;
+    cursor: pointer;
+    border-left: 3px solid transparent;
+    font-size: 0.83rem;
+    color: var(--muted);
+    transition: all 0.15s ease;
+  }
+  .subws-item:hover { background: var(--line-soft); color: var(--ink); }
+  .subws-item.active {
+    background: var(--line-soft);
+    border-left-color: var(--emerald);
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .wrap { max-width: none; margin: 0; }
+  @media (max-width: 1080px) {
+    .app-shell { grid-template-columns: 1fr; }
+    .ws-sidebar {
+      border-right: none;
+      border-bottom: 1px solid var(--line);
+      padding: 16px;
+    }
+    .ws-list { flex-direction: row; flex-wrap: wrap; }
+    .ws-item, .subws-item { flex: 1 1 180px; }
+  }
 </style>
 </head>
 <body>
 
 <div id="appContainer" style="display:none;">
 <div class="topbar">
-  <h1>Registration Form &amp; QR Builder</h1>
-  <span>Set up an event's check-in form once — attendees scan, fill, and their entry is saved.</span>
+  <div class="topbar-left">
+    <h1>Registration Form &amp; QR Builder</h1>
+    <span>Trainer &amp; Event Studio</span>
+  </div>
+  <div class="topbar-right" id="topbarActions">
+    <span class="ws-crumb" id="wsBreadcrumb">My Workspace / General</span>
+  </div>
 </div>
+
+<div class="app-shell">
+  <aside class="ws-sidebar" aria-label="Workspace Navigation">
+    <div>
+      <div class="ws-block-head">
+        <span class="ws-block-title">Workspaces (Trainers)</span>
+        <button type="button" class="ws-add-btn" onclick="createNewWorkspace()" title="Create New Workspace">+ New</button>
+      </div>
+      <div class="ws-list" id="workspaceList"></div>
+    </div>
+
+    <div style="border-top:1px solid var(--line); padding-top:16px;">
+      <div class="ws-block-head">
+        <span class="ws-block-title">Sub-Workspaces</span>
+        <button type="button" class="ws-add-btn" onclick="createNewSubWorkspace()" title="Create New Sub-Workspace">+ New</button>
+      </div>
+      <div class="ws-list" id="subWorkspaceList"></div>
+    </div>
+  </aside>
 
 <div class="wrap">
   <div class="pane left">
 
     <section>
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
-          <h2 class="section-title" style="margin:0;">Workspace</h2>
-          <div style="display:flex; align-items:center; gap:8px;">
-            <select id="workspaceSelect" onchange="switchWorkspace()" style="padding:6px 10px; border:1px solid var(--line); border-radius:6px; background:var(--card); font-weight:500; font-size:0.85rem; color:var(--ink); cursor:pointer; max-width:200px; outline:none; box-shadow:none;"></select>
-            <button class="btn btn-ghost" onclick="renameWorkspace()" title="Rename Workspace" style="padding:4px 6px; font-size:0.9rem; border:1px solid var(--line); color:var(--muted);"><svg width="14" height="14" fill="currentColor" viewBox="0 0 16 16"><path d="M12.146.146a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1 0 .708l-10 10a.5.5 0 0 1-.168.11l-5 2a.5.5 0 0 1-.65-.65l2-5a.5.5 0 0 1 .11-.168l10-10zM11.207 2.5 13.5 4.793 14.793 3.5 12.5 1.207 11.207 2.5zm1.586 3L10.5 3.207 4 9.707V10h.5a.5.5 0 0 1 .5.5v.5h.5a.5.5 0 0 1 .5.5v.5h.293l6.5-6.5zm-9.761 5.175-.106.106-1.528 3.821 3.821-1.528.106-.106A.5.5 0 0 1 5 12.5V12h-.5a.5.5 0 0 1-.5-.5V11h-.5a.5.5 0 0 1-.468-.325z"/></svg></button>
-            <button class="btn btn-outline" onclick="createNewWorkspace()" title="Create New Workspace" style="padding:4px 8px; font-size:0.9rem; display:flex; align-items:center; gap:4px;"><svg width="14" height="14" fill="currentColor" viewBox="0 0 16 16"><path d="M8 4a.5.5 0 0 1 .5.5v3h3a.5.5 0 0 1 0 1h-3v3a.5.5 0 0 1-1 0v-3h-3a.5.5 0 0 1 0-1h3v-3A.5.5 0 0 1 8 4z"/></svg> New</button>
-          </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+          <h2 class="section-title" style="margin:0;">Forms in <span id="activeSubWsTitle" style="color:var(--emerald); margin-left:4px;">General</span></h2>
       </div>
       <div class="event-strip" id="eventStrip"></div>
     </section>
@@ -415,7 +567,8 @@
 </div>
 
 <div class="toast" id="toast">Saved</div>
-  </div>
+  </div> <!-- End wrap -->
+</div> <!-- End app-shell -->
 </div> <!-- End appContainer -->
 
 <!-- Pending Modal -->
@@ -545,9 +698,15 @@ function initAuth() {
           if (userData.active_workspace_id) {
               activeWsId = userData.active_workspace_id;
               localStorage.setItem('active_workspace_id', activeWsId);
-              STORE_KEY = activeWsId === 'default' ? 'eventFormBuilderStore' : ('eventFormBuilderStore_' + activeWsId);
               needsReload = true;
           }
+          if (userData.active_subworkspace_id) {
+              activeSubWsId = userData.active_subworkspace_id;
+              localStorage.setItem('active_subworkspace_id', activeSubWsId);
+              needsReload = true;
+          }
+          ensureWorkspacesStructure();
+          updateActiveStoreKeys();
           Object.keys(userData).forEach(k => {
               if (k.startsWith('store_')) {
                   const wsKey = k.replace('store_', '');
@@ -571,12 +730,12 @@ function initAuth() {
       document.getElementById('pendingModal').style.display = 'none';
       document.getElementById('appContainer').style.display = 'block';
       
-      let header = document.querySelector('.pane.left section div');
+      let header = document.getElementById('topbarActions');
       if (header && !document.getElementById('logoutBtn')) {
          const btn = document.createElement('button');
          btn.id = 'logoutBtn';
          btn.className = 'btn btn-ghost';
-         btn.style.cssText = 'margin-left: 10px; font-size:0.8rem; padding:4px 8px;';
+         btn.style.cssText = 'font-size:0.8rem; padding:5px 10px;';
          btn.textContent = 'Log Out';
          btn.onclick = () => firebase.auth().signOut();
          header.appendChild(btn);
@@ -586,7 +745,7 @@ function initAuth() {
          const adminBtn = document.createElement('a');
          adminBtn.id = 'adminLink';
          adminBtn.className = 'btn btn-outline';
-         adminBtn.style.cssText = 'margin-left: 10px; font-size:0.8rem; padding:4px 8px; text-decoration:none;';
+         adminBtn.style.cssText = 'font-size:0.8rem; padding:5px 10px; text-decoration:none;';
          adminBtn.textContent = 'Superadmin Panel';
          adminBtn.href = './admin.html';
          header.appendChild(adminBtn);
@@ -697,48 +856,131 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 });
 
-let workspaces = JSON.parse(localStorage.getItem('form_workspaces')) || [{id: 'default', name: 'My Workspace'}];
+let workspaces = JSON.parse(localStorage.getItem('form_workspaces')) || [{id: 'default', name: 'My Workspace', subWorkspaces: [{id: 'main', name: 'General'}]}];
 let activeWsId = localStorage.getItem('active_workspace_id') || 'default';
-let STORE_KEY = activeWsId === 'default' ? 'eventFormBuilderStore' : ('eventFormBuilderStore_' + activeWsId);
+let activeSubWsId = localStorage.getItem('active_subworkspace_id') || 'main';
+let STORE_KEY = 'eventFormBuilderStore';
+let FS_STORE_KEY = 'default';
+
+function ensureWorkspacesStructure() {
+  if (!Array.isArray(workspaces) || workspaces.length === 0) {
+    workspaces = [{id: 'default', name: 'My Workspace', subWorkspaces: [{id: 'main', name: 'General'}]}];
+  }
+  workspaces.forEach(ws => {
+    if (!Array.isArray(ws.subWorkspaces) || ws.subWorkspaces.length === 0) {
+      ws.subWorkspaces = [{id: 'main', name: 'General'}];
+    }
+  });
+  let ws = workspaces.find(w => w.id === activeWsId);
+  if (!ws) {
+    ws = workspaces[0];
+    activeWsId = ws.id;
+  }
+  if (!ws.subWorkspaces.find(s => s.id === activeSubWsId)) {
+    activeSubWsId = ws.subWorkspaces[0].id;
+  }
+}
+
+function updateActiveStoreKeys() {
+  ensureWorkspacesStructure();
+  const ws = workspaces.find(w => w.id === activeWsId) || workspaces[0];
+  const isMainSub = activeSubWsId === ws.subWorkspaces[0].id && activeSubWsId === 'main';
+  if (isMainSub) {
+    STORE_KEY = activeWsId === 'default' ? 'eventFormBuilderStore' : ('eventFormBuilderStore_' + activeWsId);
+    FS_STORE_KEY = activeWsId === 'default' ? 'default' : activeWsId;
+  } else {
+    const composite = `${activeWsId}__${activeSubWsId}`;
+    STORE_KEY = 'eventFormBuilderStore_' + composite;
+    FS_STORE_KEY = composite;
+  }
+}
+
+ensureWorkspacesStructure();
+updateActiveStoreKeys();
 
 let store = { events:{}, order:[], activeId:null };
 let fields = [];
 let qrObj = null;
 
 function renderWorkspaceSelect() {
-  const sel = document.getElementById('workspaceSelect');
-  if(!sel) return;
-  sel.innerHTML = '';
+  ensureWorkspacesStructure();
+  const wsList = document.getElementById('workspaceList');
+  const subList = document.getElementById('subWorkspaceList');
+  const crumb = document.getElementById('wsBreadcrumb');
+  const subTitle = document.getElementById('activeSubWsTitle');
+  if (!wsList || !subList) return;
+
+  const activeWs = workspaces.find(w => w.id === activeWsId) || workspaces[0];
+  const activeSub = activeWs.subWorkspaces.find(s => s.id === activeSubWsId) || activeWs.subWorkspaces[0];
+
+  if (crumb) crumb.textContent = `${activeWs.name} / ${activeSub.name}`;
+  if (subTitle) subTitle.textContent = activeSub.name;
+
+  wsList.innerHTML = '';
   workspaces.forEach(ws => {
-      const opt = document.createElement('option');
-      opt.value = ws.id;
-      opt.textContent = ws.name;
-      if (ws.id === activeWsId) opt.selected = true;
-      sel.appendChild(opt);
+    const isAct = ws.id === activeWsId;
+    const item = document.createElement('div');
+    item.className = 'ws-item' + (isAct ? ' active' : '');
+    item.onclick = () => switchWorkspace(ws.id);
+
+    const initials = (ws.name || 'W').trim().slice(0, 2).toUpperCase();
+    item.innerHTML = `
+      <div class="ws-item-main">
+        <span class="ws-avatar">${escHtml(initials)}</span>
+        <span class="ws-name" title="${escHtml(ws.name)}">${escHtml(ws.name)}</span>
+      </div>
+      <div class="ws-item-actions">
+        <button type="button" class="ws-icon-btn" title="Rename Workspace" onclick="event.stopPropagation(); renameWorkspace('${escHtml(ws.id)}')">✏</button>
+      </div>
+    `;
+    wsList.appendChild(item);
+  });
+
+  subList.innerHTML = '';
+  activeWs.subWorkspaces.forEach(sub => {
+    const isAct = sub.id === activeSubWsId;
+    const item = document.createElement('div');
+    item.className = 'subws-item' + (isAct ? ' active' : '');
+    item.onclick = () => switchSubWorkspace(sub.id);
+    item.innerHTML = `
+      <span class="ws-name" title="${escHtml(sub.name)}">↳ ${escHtml(sub.name)}</span>
+      <div class="ws-item-actions">
+        <button type="button" class="ws-icon-btn" title="Rename Sub-Workspace" onclick="event.stopPropagation(); renameSubWorkspace('${escHtml(sub.id)}')">✏</button>
+      </div>
+    `;
+    subList.appendChild(item);
   });
 }
 
+function reloadActiveStoreAndUI() {
+  updateActiveStoreKeys();
+  localStorage.setItem('form_workspaces', JSON.stringify(workspaces));
+  localStorage.setItem('active_workspace_id', activeWsId);
+  localStorage.setItem('active_subworkspace_id', activeSubWsId);
+  store = { events:{}, order:[], activeId:null };
+  loadStore();
+  renderWorkspaceSelect();
+  renderEventList();
+  populateFormFromEvent(store.events[store.activeId]);
+  buildPreview();
+  syncToFirestore();
+}
+
 function createNewWorkspace() {
-  const name = prompt("Enter new workspace name:");
+  const name = prompt("Enter new trainer / workspace name:");
   if (name && name.trim()) {
       const newId = 'ws_' + Date.now();
-      workspaces.push({id: newId, name: name.trim()});
-      localStorage.setItem('form_workspaces', JSON.stringify(workspaces));
+      workspaces.push({id: newId, name: name.trim(), subWorkspaces: [{id: 'main', name: 'General'}]});
       activeWsId = newId;
-      localStorage.setItem('active_workspace_id', activeWsId);
-      STORE_KEY = 'eventFormBuilderStore_' + activeWsId;
-      store = { events:{}, order:[], activeId:null };
-      loadStore();
-      renderWorkspaceSelect();
-      renderEventList();
-      populateFormFromEvent(store.events[store.activeId]);
-      buildPreview();
-      syncToFirestore();
+      activeSubWsId = 'main';
+      reloadActiveStoreAndUI();
   }
 }
 
-function renameWorkspace() {
-  const currentWs = workspaces.find(w => w.id === activeWsId);
+function renameWorkspace(targetId) {
+  const id = targetId || activeWsId;
+  const currentWs = workspaces.find(w => w.id === id);
+  if (!currentWs) return;
   const name = prompt("Rename workspace:", currentWs.name);
   if (name && name.trim()) {
       currentWs.name = name.trim();
@@ -748,18 +990,45 @@ function renameWorkspace() {
   }
 }
 
-function switchWorkspace() {
-  const sel = document.getElementById('workspaceSelect');
-  const val = sel.value;
-  activeWsId = val;
-  localStorage.setItem('active_workspace_id', activeWsId);
-  STORE_KEY = activeWsId === 'default' ? 'eventFormBuilderStore' : ('eventFormBuilderStore_' + activeWsId);
-  store = { events:{}, order:[], activeId:null };
-  loadStore();
-  renderEventList();
-  populateFormFromEvent(store.events[store.activeId]);
-  buildPreview();
-  syncToFirestore();
+function switchWorkspace(targetId) {
+  if (!targetId || targetId === activeWsId) return;
+  activeWsId = targetId;
+  const ws = workspaces.find(w => w.id === activeWsId);
+  activeSubWsId = (ws && ws.subWorkspaces && ws.subWorkspaces[0]) ? ws.subWorkspaces[0].id : 'main';
+  reloadActiveStoreAndUI();
+}
+
+function createNewSubWorkspace() {
+  const ws = workspaces.find(w => w.id === activeWsId);
+  if (!ws) return;
+  const name = prompt(`Enter new sub-workspace name under "${ws.name}" (e.g. Batch 1, Module 2):`);
+  if (name && name.trim()) {
+      const newSubId = 'sub_' + Date.now();
+      ws.subWorkspaces.push({id: newSubId, name: name.trim()});
+      activeSubWsId = newSubId;
+      reloadActiveStoreAndUI();
+  }
+}
+
+function renameSubWorkspace(targetSubId) {
+  const ws = workspaces.find(w => w.id === activeWsId);
+  if (!ws) return;
+  const id = targetSubId || activeSubWsId;
+  const sub = ws.subWorkspaces.find(s => s.id === id);
+  if (!sub) return;
+  const name = prompt("Rename sub-workspace:", sub.name);
+  if (name && name.trim()) {
+      sub.name = name.trim();
+      localStorage.setItem('form_workspaces', JSON.stringify(workspaces));
+      renderWorkspaceSelect();
+      syncToFirestore();
+  }
+}
+
+function switchSubWorkspace(targetSubId) {
+  if (!targetSubId || targetSubId === activeSubWsId) return;
+  activeSubWsId = targetSubId;
+  reloadActiveStoreAndUI();
 }
 
 function defaultFields(){
@@ -800,11 +1069,11 @@ function saveStore(){
 
 async function syncToFirestore() {
    if (!currentUser || !window.db) return;
-   const wsKey = activeWsId === 'default' ? 'default' : activeWsId;
    const updates = {
-       [`store_${wsKey}`]: JSON.stringify(store),
+       [`store_${FS_STORE_KEY}`]: JSON.stringify(store),
        workspaces_json: JSON.stringify(workspaces),
-       active_workspace_id: activeWsId
+       active_workspace_id: activeWsId,
+       active_subworkspace_id: activeSubWsId
    };
    try {
        await window.db.collection('users').doc(currentUser.uid).update(updates);
