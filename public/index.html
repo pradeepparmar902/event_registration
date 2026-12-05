@@ -802,7 +802,6 @@
           <div class="studio-muted" id="lmsContextBanner">Viewing: <strong>General</strong></div>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-          <a id="lmsLivePortalBtn" href="#" target="_blank" class="btn btn-outline" style="display:none; text-decoration:none; border-color:#0284c7; color:#0284c7;">↗ Live Student Portal</a>
           <button type="button" class="btn btn-outline" onclick="openUserLmsPreview()" style="border-color:#059669; color:#059669;">👁 Preview User LMS</button>
           <button type="button" class="btn btn-outline" id="toggleLmsUploadBtn" onclick="toggleLmsUploadCard()">⬆ Upload File / Storage ▾</button>
           <button type="button" class="btn" id="lmsAddModBtn" onclick="addLmsModule()">+ Add Module / Day</button>
@@ -810,6 +809,18 @@
       </div>
       <!-- Clear Unified LMS Scope & Sub-Workspace Switcher -->
       <div id="lmsNavPills" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding-top:10px; border-top:1px solid var(--line);"></div>
+      <!-- Live Student Portal Link Generator Bar -->
+      <div id="lmsPortalLinkBar" style="display:none; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-top:10px; padding:10px 12px; background:var(--paper); border:1px solid var(--line); border-radius:10px;">
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; flex:1; min-width:240px;">
+          <span style="font-size:0.8rem; font-weight:700; color:var(--emerald);">🔗 User LMS Portal Link:</span>
+          <select id="lmsPortalFormSel" onchange="updateLmsPortalUrlDisplay()" style="width:auto; padding:5px 10px; font-size:0.8rem; min-width:170px;"></select>
+          <input type="text" id="lmsPortalUrlInp" readonly style="flex:1; min-width:220px; padding:5px 10px; font-size:0.78rem; background:#fff; cursor:text;" onclick="this.select()">
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-outline" style="padding:5px 10px; font-size:0.78rem;" onclick="copySelectedPortalUrl()">📋 Copy Link</button>
+          <a id="lmsPortalOpenLink" href="#" target="_blank" class="btn" style="padding:5px 12px; font-size:0.78rem; text-decoration:none; background:#0284c7;">↗ Open Portal</a>
+        </div>
+      </div>
     </div>
 
     <!-- Workspace Storage & File/Image Upload (Collapsible) -->
@@ -3011,16 +3022,7 @@ function renderLmsNavPills() {
   if (addModBtn) {
     addModBtn.style.display = activeLmsScope === 'master' ? 'none' : 'inline-flex';
   }
-  const liveBtn = document.getElementById('lmsLivePortalBtn');
-  if (liveBtn) {
-    const pUrl = getLivePortalUrl();
-    if (pUrl) {
-      liveBtn.href = pUrl;
-      liveBtn.style.display = 'inline-flex';
-    } else {
-      liveBtn.style.display = 'none';
-    }
-  }
+  renderLmsPortalLinkBar();
 
   let html = `<button type="button" class="mod-tab ${activeLmsScope === 'master' ? 'active' : ''}" onclick="switchLmsScope('master')" style="${activeLmsScope === 'master' ? 'background:var(--grad-success);' : ''}">🌐 Master LMS (All)</button>`;
   html += `<span style="color:var(--line); font-weight:700;">|</span>`;
@@ -3841,11 +3843,58 @@ function setLmsPrevWidth(mode) {
   }
 }
 
-function getLivePortalUrl() {
-  const ev = store.events[store.activeId];
-  if (!ev || !ev.generated || !ev.slug) return '';
+function getLivePortalUrl(overrideSlug) {
+  let slug = overrideSlug;
+  if (!slug) {
+    const ev = store.events[store.activeId];
+    if (ev && ev.generated && ev.slug) slug = ev.slug;
+    else {
+      const firstGen = Object.values(store.events || {}).find(e => e && e.generated && e.slug);
+      if (firstGen) slug = firstGen.slug;
+    }
+  }
+  if (!slug) return '';
   const base = window.location.href.split('?')[0].replace(/index\.html$/, '').replace(/\/$/, '');
-  return base + `/portal.html?slug=${encodeURIComponent(ev.slug)}`;
+  return base + `/portal.html?slug=${encodeURIComponent(slug)}`;
+}
+
+function renderLmsPortalLinkBar() {
+  const bar = document.getElementById('lmsPortalLinkBar');
+  const sel = document.getElementById('lmsPortalFormSel');
+  if (!bar || !sel) return;
+  const genEvents = Object.values(store.events || {}).filter(e => e && e.generated && e.slug);
+  if (!genEvents.length || activeLmsScope === 'master') {
+    bar.style.display = 'none';
+    return;
+  }
+  const prev = sel.value;
+  sel.innerHTML = '';
+  genEvents.forEach(ev => {
+    const opt = document.createElement('option');
+    opt.value = ev.slug;
+    opt.textContent = ev.formTitle || ev.name || ev.slug;
+    if (ev.id === store.activeId) opt.selected = true;
+    sel.appendChild(opt);
+  });
+  if (prev && genEvents.some(e => e.slug === prev)) sel.value = prev;
+  bar.style.display = 'flex';
+  updateLmsPortalUrlDisplay();
+}
+
+function updateLmsPortalUrlDisplay() {
+  const sel = document.getElementById('lmsPortalFormSel');
+  const inp = document.getElementById('lmsPortalUrlInp');
+  const link = document.getElementById('lmsPortalOpenLink');
+  if (!sel || !inp || !link) return;
+  const url = getLivePortalUrl(sel.value);
+  inp.value = url;
+  link.href = url;
+}
+
+function copySelectedPortalUrl() {
+  const inp = document.getElementById('lmsPortalUrlInp');
+  if (!inp || !inp.value) return;
+  navigator.clipboard.writeText(inp.value).then(() => showToast('User LMS Portal link copied!'));
 }
 
 function copyPortalLink() {
