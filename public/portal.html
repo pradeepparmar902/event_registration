@@ -317,6 +317,7 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/10.8.1/firebase-app-compat.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/10.8.1/firebase-firestore-compat.min.js"></script>
+  <script src="https://www.youtube.com/iframe_api"></script>
   <script src="./firebase-config.js?v=5"></script>
   <script>
     firebase.initializeApp(firebaseConfig);
@@ -330,6 +331,70 @@
     let activeModId = null;
     let activeResId = null;
     let activeSeekSec = 0;
+    let ytPlayer = null;
+    let ytTimer = null;
+    let pendingYtInit = null;
+
+    window.onYouTubeIframeAPIReady = function() {
+      if (pendingYtInit) {
+        const p = pendingYtInit;
+        pendingYtInit = null;
+        initYouTubePlayer(p.id, p.sec);
+      }
+    };
+
+    function extractYtId(url) {
+      const m = String(url || '').match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/shorts\/)([a-zA-Z0-9_-]{6,})/);
+      return m ? m[1] : '';
+    }
+
+    function destroyYtPlayer() {
+      if (ytTimer) { clearInterval(ytTimer); ytTimer = null; }
+      if (ytPlayer && typeof ytPlayer.destroy === 'function') {
+        try { ytPlayer.destroy(); } catch (e) {}
+      }
+      ytPlayer = null;
+    }
+
+    function initYouTubePlayer(videoId, startSec) {
+      destroyYtPlayer();
+      if (!window.YT || !window.YT.Player) {
+        pendingYtInit = { id: videoId, sec: startSec || 0 };
+        return;
+      }
+      const host = document.getElementById('ytPlayerHost');
+      if (!host) return;
+      ytPlayer = new YT.Player('ytPlayerHost', {
+        videoId,
+        width: '100%',
+        height: '440',
+        playerVars: { start: startSec || 0, rel: 0, modestbranding: 1 },
+        events: {
+          onStateChange: function(ev) {
+            if (ev.data === YT.PlayerState.PLAYING) {
+              if (ytTimer) clearInterval(ytTimer);
+              ytTimer = setInterval(() => {
+                if (ytPlayer && typeof ytPlayer.getCurrentTime === 'function') {
+                  const inp = document.getElementById('bmTimeInp');
+                  if (inp && document.activeElement !== inp) {
+                    inp.value = formatSeconds(ytPlayer.getCurrentTime());
+                  }
+                }
+              }, 500);
+            } else if (ytTimer) {
+              clearInterval(ytTimer);
+              ytTimer = null;
+              if (ytPlayer && typeof ytPlayer.getCurrentTime === 'function') {
+                const inp = document.getElementById('bmTimeInp');
+                if (inp && document.activeElement !== inp) {
+                  inp.value = formatSeconds(ytPlayer.getCurrentTime());
+                }
+              }
+            }
+          }
+        }
+      });
+    }
 
     function esc(s) {
       return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -576,7 +641,7 @@
       const isImg = r.type === 'image' || /\.(png|jpe?g|gif|webp|svg)(\?|$)/i.test(url);
       const isDirectVid = /\.(mp4|webm|ogg)(\?|$)/i.test(url);
       const dm = url.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
-      const yt = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([a-zA-Z0-9_-]+)/);
+      const ytId = extractYtId(url);
       if (isImg) {
         return `<img src="${esc(getDriveImg(url))}" style="max-width:100%; max-height:420px; object-fit:contain;">`;
       }
@@ -591,9 +656,8 @@
         const tParam = sec > 0 ? `?t=${sec}` : '';
         return `<iframe id="portalDriveFrame" src="https://drive.google.com/file/d/${esc(dm[1])}/preview${tParam}" style="width:100%; height:440px; border:none;" allow="autoplay"></iframe>`;
       }
-      if (yt) {
-        const q = sec > 0 ? `?start=${sec}&autoplay=1` : '';
-        return `<iframe src="https://www.youtube.com/embed/${esc(yt[1])}${q}" style="width:100%; height:440px; border:none;" allowfullscreen></iframe>`;
+      if (ytId) {
+        return `<div id="ytPlayerHost" style="width:100%; height:440px;"></div>`;
       }
       return `<div style="text-align:center; color:#e2e8f0; padding:32px;">
         <div style="font-size:2rem; margin-bottom:10px;">📄</div>
@@ -624,6 +688,15 @@
         vid.pause();
         const inp = document.getElementById('bmTimeInp');
         if (inp) inp.value = formatSeconds(vid.currentTime);
+      }
+      if (ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
+        try {
+          ytPlayer.pauseVideo();
+          const inp = document.getElementById('bmTimeInp');
+          if (inp && typeof ytPlayer.getCurrentTime === 'function') {
+            inp.value = formatSeconds(ytPlayer.getCurrentTime());
+          }
+        } catch (e) {}
       }
     }
 
@@ -698,7 +771,14 @@
             </aside>
           </div>
         </div>`;
-      if (cur) renderBookmarksListOnly(mod.id, cur);
+      if (cur) {
+        renderBookmarksListOnly(mod.id, cur);
+        const ytId = extractYtId(cur.url);
+        if (ytId) initYouTubePlayer(ytId, activeSeekSec);
+        else destroyYtPlayer();
+      } else {
+        destroyYtPlayer();
+      }
     }
 
     function parseTimeToSeconds(str) {
@@ -769,6 +849,9 @@
       if (!activeModId || !activeResId) return;
       const vid = document.getElementById('portalVideoEl');
       if (vid && !vid.paused) vid.pause();
+      if (ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
+        try { ytPlayer.pauseVideo(); } catch (e) {}
+      }
 
       const timeInp = document.getElementById('bmTimeInp');
       const textInp = document.getElementById('bmTextInp');
@@ -777,6 +860,9 @@
       if (!rawTime) {
         if (vid && !isNaN(vid.currentTime)) {
           sec = Math.floor(vid.currentTime);
+        } else if (ytPlayer && typeof ytPlayer.getCurrentTime === 'function') {
+          sec = Math.floor(ytPlayer.getCurrentTime() || 0);
+          if (timeInp) timeInp.value = formatSeconds(sec);
         } else if (document.getElementById('portalDriveFrame')) {
           if (timeInp) {
             timeInp.style.borderColor = '#ef4444';
@@ -816,6 +902,11 @@
       if (vid) {
         vid.currentTime = sec;
         vid.play().catch(() => {});
+        return;
+      }
+      if (ytPlayer && typeof ytPlayer.seekTo === 'function') {
+        ytPlayer.seekTo(sec, true);
+        ytPlayer.playVideo();
         return;
       }
       const vp = document.getElementById('playerViewport');
