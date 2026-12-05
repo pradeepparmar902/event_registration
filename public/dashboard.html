@@ -290,6 +290,19 @@
         .edit-field-row textarea:focus { border-color: var(--emerald); }
         .btn-danger { background: #ef4444; color: white; border: none; }
         .btn-danger:hover { background: #dc2626; }
+        .wa-dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:#94a3b8; }
+        .wa-dot.connected { background:#16a34a; box-shadow:0 0 0 3px rgba(22,163,74,0.18); }
+        .wa-dot.qr { background:#f59e0b; }
+        .wa-dot.offline { background:#ef4444; }
+        .wa-qr-box { text-align:center; padding:16px; border:1px dashed var(--line); border-radius:10px; background:#f8fafc; margin:12px 0; min-height:120px; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+        .wa-qr-box img { max-width:220px; border-radius:8px; border:4px solid #fff; box-shadow:0 2px 10px rgba(0,0,0,0.08); }
+        .wa-chips { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 10px; }
+        .wa-chip { background:#f1f5f9; border:1px solid var(--line); color:var(--text); border-radius:999px; padding:3px 10px; font-size:0.75rem; cursor:pointer; font-weight:500; }
+        .wa-chip:hover { background:#e2e8f0; }
+        .wa-chip.tpl { background:#ecfdf5; border-color:#bbf7d0; color:#15803d; }
+        .wa-chip.tpl:hover { background:#dcfce7; }
+        .wa-preview { background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:10px 12px; font-size:0.82rem; color:#14532d; white-space:pre-wrap; margin-top:8px; }
+        .wa-log { max-height:140px; overflow-y:auto; background:#f8fafc; border:1px solid var(--line); border-radius:8px; padding:8px 10px; font-size:0.78rem; margin-top:10px; display:none; }
     </style>
 </head>
 <body>
@@ -300,11 +313,18 @@
         <div style="font-size: 0.85rem; color: var(--muted); margin-top: 4px;" id="eventMeta"></div>
     </div>
     <div class="header-actions">
+        <button class="btn btn-ghost" id="waConnectBtn" onclick="openWaConnectModal()" title="Connect WhatsApp Connector">
+            <span class="wa-dot" id="waHeaderDot"></span>
+            <span id="waHeaderLabel">WhatsApp</span>
+        </button>
         <button class="btn btn-ghost" onclick="openColumnSettings()" title="Choose & reorder columns">
             ⚙ Columns
         </button>
         <button class="btn btn-ghost" onclick="refreshData()" title="Refresh data">
             <span id="refreshIcon">🔄</span> Refresh
+        </button>
+        <button class="btn" style="background:#16a34a; display:none;" id="bulkWaBtn" onclick="openWaSendModal()">
+            💬 Send WhatsApp
         </button>
         <button class="btn btn-outline" style="color:var(--danger); border-color:var(--danger); display:none;" id="bulkDeleteBtn" onclick="deleteSelected()">
             🗑 Delete Selected
@@ -357,6 +377,91 @@
         <div class="modal-footer">
             <button class="btn btn-ghost btn-sm" onclick="closeEditModal()">Cancel</button>
             <button class="btn btn-sm" onclick="saveEdit()">💾 Save Changes</button>
+        </div>
+    </div>
+</div>
+
+<!-- WhatsApp Connect Modal -->
+<div class="modal-backdrop" id="waConnectModal">
+    <div class="modal" style="max-width:440px;">
+        <div class="modal-header">
+            <h3>💬 WhatsApp Connector</h3>
+            <button class="modal-close" onclick="closeWaConnectModal()">✕</button>
+        </div>
+        <div class="modal-body">
+            <div class="edit-field-row">
+                <label>Connector Server URL</label>
+                <div style="display:flex; gap:6px;">
+                    <input type="text" id="waUrlInput" value="http://localhost:5050" placeholder="http://localhost:5050">
+                    <button class="btn btn-ghost btn-sm" onclick="saveWaUrl()">Save</button>
+                </div>
+            </div>
+            <div style="display:flex; align-items:center; justify-content:space-between; margin:8px 0;">
+                <span style="font-size:0.85rem; font-weight:600;">Status:</span>
+                <span id="waModalStatusText" style="font-size:0.85rem; color:var(--muted);">Checking...</span>
+            </div>
+            <div class="wa-qr-box" id="waQrBox">
+                <div style="color:var(--muted); font-size:0.84rem;">Click "Connect / Show QR" to link your WhatsApp.</div>
+            </div>
+            <div style="font-size:0.76rem; color:var(--muted); line-height:1.4;">
+                Runs via your local <code>whatsapp-standalone-connector</code> (port 5050). Once scanned, your session stays saved on disk.
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-ghost btn-sm" id="waDisconnectBtn" onclick="disconnectWa()" style="display:none; color:#dc2626;">Disconnect</button>
+            <button class="btn btn-sm" style="background:#16a34a;" id="waStartConnectBtn" onclick="connectWaSession()">Connect / Show QR</button>
+            <button class="btn btn-ghost btn-sm" onclick="closeWaConnectModal()">Close</button>
+        </div>
+    </div>
+</div>
+
+<!-- Send WhatsApp Modal -->
+<div class="modal-backdrop" id="waSendModal">
+    <div class="modal edit-modal" style="max-width:560px;">
+        <div class="modal-header">
+            <h3 id="waSendTitle">💬 Send WhatsApp Message</h3>
+            <button class="modal-close" onclick="closeWaSendModal()">✕</button>
+        </div>
+        <div class="modal-body">
+            <div style="display:grid; grid-template-columns:1fr 120px; gap:10px; margin-bottom:10px;">
+                <div class="edit-field-row" style="margin-bottom:0;">
+                    <label>Phone Number Column</label>
+                    <select id="waPhoneCol" onchange="updateWaPreview()"></select>
+                </div>
+                <div class="edit-field-row" style="margin-bottom:0;">
+                    <label>Country Code</label>
+                    <input type="text" id="waCountryCode" value="91" placeholder="91" oninput="updateWaPreview()">
+                </div>
+            </div>
+
+            <div style="font-size:0.78rem; font-weight:600; color:var(--muted); margin-top:8px;">Quick Trainer Templates:</div>
+            <div class="wa-chips">
+                <span class="wa-chip tpl" onclick="applyWaTemplate('confirm')">✔ Confirmation</span>
+                <span class="wa-chip tpl" onclick="applyWaTemplate('details')">📅 Session Details</span>
+                <span class="wa-chip tpl" onclick="applyWaTemplate('material')">📚 Study Material</span>
+                <span class="wa-chip tpl" onclick="applyWaTemplate('thanks')">🙏 Thank You</span>
+            </div>
+
+            <div class="edit-field-row" style="margin-bottom:6px;">
+                <label>Message</label>
+                <textarea id="waMsgInput" rows="4" placeholder="Type your message... Use {{name}}, {{reg_number}}, {{event_name}}" oninput="updateWaPreview()"></textarea>
+            </div>
+
+            <div style="font-size:0.76rem; color:var(--muted);">Insert Merge Tag:</div>
+            <div class="wa-chips" id="waMergeTags"></div>
+
+            <div class="edit-field-row" style="margin-top:8px;">
+                <label>Optional Image URL (poster / banner)</label>
+                <input type="text" id="waImageUrlInput" placeholder="https://... (leave blank for text only)">
+            </div>
+
+            <div style="font-size:0.76rem; font-weight:600; color:var(--muted);">Preview (1st recipient):</div>
+            <div class="wa-preview" id="waPreviewBox"></div>
+            <div class="wa-log" id="waSendLog"></div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-ghost btn-sm" onclick="closeWaSendModal()">Close</button>
+            <button class="btn btn-sm" style="background:#16a34a;" id="waDoSendBtn" onclick="sendWaMessages()">🚀 Send Now</button>
         </div>
     </div>
 </div>
@@ -762,6 +867,7 @@
             // Actions cell
             html += `<td class="action-cell">
                 <div class="row-actions">
+                    <button class="btn-icon" title="Send WhatsApp" style="color:#16a34a;" onclick="openWaSendModal([${idx}])">💬</button>
                     <button class="btn-icon" title="Edit" onclick="openEditModal(${idx})">✏</button>
                     <button class="btn-icon del" title="Delete" onclick="deleteEntry(${idx}, this)">🗑</button>
                 </div>
@@ -971,14 +1077,18 @@
     function updateSelection() {
         const count = getSelectedIndices().length;
         const btnDelete = document.getElementById('bulkDeleteBtn');
+        const btnWa = document.getElementById('bulkWaBtn');
         const btnExport = document.getElementById('exportBtn');
         
         if (count > 0) {
             btnDelete.style.display = 'inline-block';
             btnDelete.textContent = `🗑 Delete Selected (${count})`;
+            btnWa.style.display = 'inline-flex';
+            btnWa.textContent = `💬 Send WhatsApp (${count})`;
             btnExport.textContent = `⬇ Export CSV (${count} Selected)`;
         } else {
             btnDelete.style.display = 'none';
+            btnWa.style.display = 'none';
             btnExport.textContent = '⬇ Export CSV (All)';
         }
     }
@@ -1052,6 +1162,315 @@
         a.click();
         document.body.removeChild(a);
     }
+
+    /* ── WhatsApp Connector Integration ── */
+    let waEventSource = null;
+    let waTargetIndices = [];
+
+    function getWaBaseUrl() {
+        return (localStorage.getItem('wa_connector_url') || 'http://localhost:5050').replace(/\/+$/, '');
+    }
+
+    function saveWaUrl() {
+        const inp = document.getElementById('waUrlInput');
+        const val = (inp.value || 'http://localhost:5050').trim().replace(/\/+$/, '');
+        localStorage.setItem('wa_connector_url', val);
+        checkWaStatus();
+    }
+
+    function updateWaHeaderUI(status, phone) {
+        const dot = document.getElementById('waHeaderDot');
+        const lbl = document.getElementById('waHeaderLabel');
+        const modalStatus = document.getElementById('waModalStatusText');
+        const discBtn = document.getElementById('waDisconnectBtn');
+        const connBtn = document.getElementById('waStartConnectBtn');
+
+        dot.className = 'wa-dot';
+        if (status === 'connected') {
+            dot.classList.add('connected');
+            lbl.textContent = phone ? `WA: +${phone}` : 'WA: Connected';
+            if (modalStatus) modalStatus.textContent = phone ? `Connected (+${phone})` : 'Connected';
+            if (discBtn) discBtn.style.display = 'inline-block';
+            if (connBtn) connBtn.style.display = 'none';
+        } else if (status === 'qr') {
+            dot.classList.add('qr');
+            lbl.textContent = 'WA: Scan QR';
+            if (modalStatus) modalStatus.textContent = 'Waiting for QR scan...';
+            if (discBtn) discBtn.style.display = 'none';
+            if (connBtn) connBtn.style.display = 'inline-block';
+        } else if (status === 'offline') {
+            dot.classList.add('offline');
+            lbl.textContent = 'WA: Offline';
+            if (modalStatus) modalStatus.textContent = 'Connector offline (start port 5050)';
+            if (discBtn) discBtn.style.display = 'none';
+            if (connBtn) connBtn.style.display = 'inline-block';
+        } else {
+            lbl.textContent = 'WA: Disconnected';
+            if (modalStatus) modalStatus.textContent = status || 'Disconnected';
+            if (discBtn) discBtn.style.display = 'none';
+            if (connBtn) connBtn.style.display = 'inline-block';
+        }
+    }
+
+    async function checkWaStatus() {
+        try {
+            const res = await fetch(`${getWaBaseUrl()}/api/status?sessionId=default`);
+            const data = await res.json();
+            updateWaHeaderUI(data.status, data.phone);
+            if (data.status === 'connected') {
+                const box = document.getElementById('waQrBox');
+                if (box) box.innerHTML = `<div style="color:#16a34a; font-weight:600;">✅ WhatsApp Connected (${data.phone ? '+' + data.phone : 'Active'})</div>`;
+            } else if (data.qr) {
+                const box = document.getElementById('waQrBox');
+                if (box) box.innerHTML = `<img src="${data.qr}" alt="WhatsApp QR"><div style="font-size:0.78rem; color:var(--muted); margin-top:8px;">Open WhatsApp → Linked Devices → Scan QR</div>`;
+            }
+            return data;
+        } catch (e) {
+            updateWaHeaderUI('offline', null);
+            return { status: 'offline' };
+        }
+    }
+
+    function openWaConnectModal() {
+        document.getElementById('waUrlInput').value = getWaBaseUrl();
+        document.getElementById('waConnectModal').classList.add('open');
+        checkWaStatus();
+    }
+
+    function closeWaConnectModal() {
+        document.getElementById('waConnectModal').classList.remove('open');
+        if (waEventSource) {
+            waEventSource.close();
+            waEventSource = null;
+        }
+    }
+
+    async function connectWaSession() {
+        const box = document.getElementById('waQrBox');
+        box.innerHTML = '<div style="color:var(--muted); font-size:0.84rem;">Initializing WhatsApp session & generating QR...</div>';
+        try {
+            await fetch(`${getWaBaseUrl()}/api/connect`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ sessionId: 'default' })
+            });
+            if (waEventSource) waEventSource.close();
+            waEventSource = new EventSource(`${getWaBaseUrl()}/api/qr-stream?sessionId=default`);
+            waEventSource.onmessage = (ev) => {
+                try {
+                    const msg = JSON.parse(ev.data);
+                    if (msg.type === 'qr' && msg.qr) {
+                        box.innerHTML = `<img src="${msg.qr}" alt="WhatsApp QR"><div style="font-size:0.78rem; color:var(--muted); margin-top:8px;">Open WhatsApp → Linked Devices → Scan QR</div>`;
+                        updateWaHeaderUI('qr', null);
+                    } else if (msg.type === 'status') {
+                        updateWaHeaderUI(msg.status, msg.phone);
+                        if (msg.status === 'connected') {
+                            box.innerHTML = `<div style="color:#16a34a; font-weight:600;">✅ WhatsApp Connected (${msg.phone ? '+' + msg.phone : 'Active'})</div>`;
+                        }
+                    }
+                } catch (err) {}
+            };
+        } catch (e) {
+            box.innerHTML = `<div style="color:#dc2626; font-size:0.84rem;">Could not reach connector at ${escH(getWaBaseUrl())}. Make sure <code>node server.js</code> is running.</div>`;
+            updateWaHeaderUI('offline', null);
+        }
+    }
+
+    async function disconnectWa() {
+        if (!confirm('Disconnect WhatsApp session?')) return;
+        try {
+            await fetch(`${getWaBaseUrl()}/api/disconnect`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ sessionId: 'default' })
+            });
+            document.getElementById('waQrBox').innerHTML = '<div style="color:var(--muted); font-size:0.84rem;">Disconnected. Click "Connect / Show QR" to link again.</div>';
+            updateWaHeaderUI('disconnected', null);
+        } catch (e) {
+            alert('Failed to disconnect: ' + e.message);
+        }
+    }
+
+    function openWaSendModal(explicitIndices) {
+        waTargetIndices = Array.isArray(explicitIndices) ? explicitIndices : getSelectedIndices();
+        if (waTargetIndices.length === 0) {
+            alert('Please select at least one attendee.');
+            return;
+        }
+        document.getElementById('waSendTitle').textContent = `💬 Send WhatsApp (${waTargetIndices.length} attendee${waTargetIndices.length > 1 ? 's' : ''})`;
+
+        // Populate phone column selector & auto-detect phone field
+        const phoneSel = document.getElementById('waPhoneCol');
+        phoneSel.innerHTML = '';
+        let detectedCol = colOrder[0] || '';
+        colOrder.forEach(k => {
+            const opt = document.createElement('option');
+            opt.value = k;
+            opt.textContent = k;
+            if (/phone|mobile|whatsapp|contact|tel/i.test(k) && detectedCol === (colOrder[0] || '')) {
+                detectedCol = k;
+            }
+            phoneSel.appendChild(opt);
+        });
+        if (detectedCol) phoneSel.value = detectedCol;
+
+        // Build merge tag chips
+        const tagBox = document.getElementById('waMergeTags');
+        const tags = ['name', 'reg_number', 'event_name', 'status', ...colOrder.filter(k => k !== 'Registration Number' && k !== 'Timestamp')];
+        tagBox.innerHTML = [...new Set(tags)].map(t => `<span class="wa-chip" onclick="insertWaTag('${escH(t)}')">{{${escH(t)}}}</span>`).join('');
+
+        if (!document.getElementById('waMsgInput').value.trim()) {
+            applyWaTemplate('confirm');
+        } else {
+            updateWaPreview();
+        }
+
+        const logBox = document.getElementById('waSendLog');
+        logBox.style.display = 'none';
+        logBox.innerHTML = '';
+        document.getElementById('waDoSendBtn').disabled = false;
+        document.getElementById('waDoSendBtn').textContent = '🚀 Send Now';
+        document.getElementById('waSendModal').classList.add('open');
+    }
+
+    function closeWaSendModal() {
+        document.getElementById('waSendModal').classList.remove('open');
+    }
+
+    function applyWaTemplate(key) {
+        const templates = {
+            confirm: `Hi {{name}}, your registration (#{{reg_number}}) for *{{event_name}}* is confirmed! We look forward to seeing you.`,
+            details: `Hi {{name}}, reminder for *{{event_name}}* (Reg #{{reg_number}}).\nDate/Venue: {{event_meta}}\nJoining / Details: `,
+            material: `Hi {{name}}, here is your study material & pre-read for *{{event_name}}* (Reg #{{reg_number}}):\n`,
+            thanks: `Hi {{name}}, thank you for attending *{{event_name}}*! Please share your feedback here: `
+        };
+        document.getElementById('waMsgInput').value = templates[key] || '';
+        updateWaPreview();
+    }
+
+    function insertWaTag(tag) {
+        const ta = document.getElementById('waMsgInput');
+        const start = ta.selectionStart || ta.value.length;
+        const end = ta.selectionEnd || ta.value.length;
+        const token = `{{${tag}}}`;
+        ta.value = ta.value.slice(0, start) + token + ta.value.slice(end);
+        ta.focus();
+        ta.selectionStart = ta.selectionEnd = start + token.length;
+        updateWaPreview();
+    }
+
+    function resolveAttendeeName(entry) {
+        const nameKey = Object.keys(entry).find(k => /name/i.test(k) && !/event/i.test(k));
+        return nameKey ? String(entry[nameKey] || 'Participant').trim() : 'Participant';
+    }
+
+    function renderWaMessage(template, idx) {
+        const entry = entries[idx] || {};
+        const evName = document.getElementById('eventName').textContent || '';
+        const evMeta = document.getElementById('eventMeta').textContent || '';
+        const map = {
+            name: resolveAttendeeName(entry),
+            reg_number: entry['Registration Number'] || '',
+            event_name: evName,
+            event_meta: evMeta,
+            status: entryStatuses[idx] || 'Pending'
+        };
+        return template.replace(/\{\{\s*([^}]+?)\s*\}\}/g, (_, key) => {
+            if (map[key] !== undefined) return map[key];
+            if (entry[key] !== undefined) return String(entry[key]);
+            return '';
+        });
+    }
+
+    function normalizeWaPhone(raw, defaultCc) {
+        const digits = String(raw || '').replace(/[^0-9]/g, '');
+        if (!digits) return '';
+        const cc = String(defaultCc || '').replace(/[^0-9]/g, '');
+        if (digits.length === 10 && cc) return cc + digits;
+        return digits;
+    }
+
+    function updateWaPreview() {
+        const idx = waTargetIndices[0];
+        const tpl = document.getElementById('waMsgInput').value || '';
+        const preview = idx !== undefined ? renderWaMessage(tpl, idx) : tpl;
+        document.getElementById('waPreviewBox').textContent = preview || '(Empty message)';
+    }
+
+    async function sendWaMessages() {
+        const tpl = document.getElementById('waMsgInput').value.trim();
+        const phoneCol = document.getElementById('waPhoneCol').value;
+        const cc = document.getElementById('waCountryCode').value.trim();
+        const imageUrl = document.getElementById('waImageUrlInput').value.trim();
+        if (!tpl && !imageUrl) {
+            alert('Please enter a message or image URL.');
+            return;
+        }
+
+        const btn = document.getElementById('waDoSendBtn');
+        const logBox = document.getElementById('waSendLog');
+        logBox.style.display = 'block';
+        logBox.innerHTML = '';
+        btn.disabled = true;
+
+        const baseUrl = getWaBaseUrl();
+        let sentCount = 0;
+
+        for (let i = 0; i < waTargetIndices.length; i++) {
+            const idx = waTargetIndices[i];
+            const entry = entries[idx] || {};
+            const name = resolveAttendeeName(entry);
+            const rawPhone = entry[phoneCol];
+            const phone = normalizeWaPhone(rawPhone, cc);
+            btn.textContent = `Sending ${i + 1}/${waTargetIndices.length}...`;
+
+            if (!phone || phone.length < 10) {
+                logBox.innerHTML += `<div style="color:#dc2626;">❌ ${escH(name)}: Missing/invalid phone (${escH(rawPhone || 'empty')})</div>`;
+                continue;
+            }
+
+            const text = renderWaMessage(tpl, idx);
+            try {
+                const res = await fetch(`${baseUrl}/api/send`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        sessionId: 'default',
+                        to: phone,
+                        text,
+                        ...(imageUrl ? { imageUrl } : {})
+                    })
+                });
+                const data = await res.json();
+                if (data.ok) {
+                    sentCount++;
+                    logBox.innerHTML += `<div style="color:#16a34a;">✅ ${escH(name)} (+${escH(phone)}): Sent</div>`;
+                    const docId = entryDocIds[idx];
+                    if (docId) {
+                        db.collection('registrations').doc(docId).update({
+                            wa_last_sent: new Date().toISOString()
+                        }).catch(() => {});
+                    }
+                } else {
+                    logBox.innerHTML += `<div style="color:#dc2626;">❌ ${escH(name)} (+${escH(phone)}): ${escH(data.error || 'Failed')}</div>`;
+                }
+            } catch (err) {
+                logBox.innerHTML += `<div style="color:#dc2626;">❌ ${escH(name)}: Connector unreachable (${escH(err.message)})</div>`;
+                break;
+            }
+
+            logBox.scrollTop = logBox.scrollHeight;
+            if (i < waTargetIndices.length - 1) {
+                await new Promise(r => setTimeout(r, 1200));
+            }
+        }
+
+        btn.disabled = false;
+        btn.textContent = `✔ Done (${sentCount}/${waTargetIndices.length} sent)`;
+    }
+
+    // Check WhatsApp connector status on page load
+    checkWaStatus();
 
     function escH(s) {
         if (!s) return '';
