@@ -368,8 +368,10 @@
         return;
       }
       eventData = evSnap.data();
-      document.getElementById('evTitle').textContent = eventData.subWorkspaceName || eventData.formTitle || eventData.name || 'Student LMS Portal';
-      document.getElementById('evMeta').textContent = [eventData.workspaceName, eventData.formTitle || eventData.name, eventData.eventDate, eventData.venue].filter(Boolean).join(' • ');
+      const subName = eventData.subWorkspaceName || params.get('sub') || '';
+      const wsName = eventData.workspaceName || params.get('ws') || '';
+      document.getElementById('evTitle').textContent = subName || eventData.formTitle || eventData.name || 'Student LMS Portal';
+      document.getElementById('evMeta').textContent = [wsName, eventData.formTitle || eventData.name, eventData.eventDate, eventData.venue].filter(Boolean).join(' • ');
 
       const saved = localStorage.getItem('portal_reg_' + slug);
       if (saved) {

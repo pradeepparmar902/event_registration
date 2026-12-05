@@ -3858,8 +3858,13 @@ function getLivePortalUrl(overrideSlug) {
     }
   }
   if (!slug) return '';
+  const ws = workspaces.find(w => w.id === activeWsId);
+  const sub = ws && (ws.subWorkspaces || []).find(s => s.id === activeSubWsId);
   const base = window.location.href.split('?')[0].replace(/index\.html$/, '').replace(/\/$/, '');
-  return base + `/portal.html?slug=${encodeURIComponent(slug)}`;
+  const qs = new URLSearchParams({ slug });
+  if (sub && sub.name) qs.set('sub', sub.name);
+  if (ws && ws.name) qs.set('ws', ws.name);
+  return base + `/portal.html?${qs.toString()}`;
 }
 
 function renderLmsPortalLinkBar() {
