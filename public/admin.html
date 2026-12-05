@@ -84,9 +84,71 @@
         <div id="wsRegistryContainer" style="font-size:0.86rem; color:var(--muted);">Loading workspaces...</div>
     </div>
 
+    <div class="card" style="margin-bottom:20px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+            <div>
+                <h2 style="margin:0; font-size:1.1rem;">☁ Global Storage Configuration</h2>
+                <div style="font-size:0.82rem; color:var(--muted);">Configure Google Drive (Apps Script) &amp; Cloud Storage (Hostinger / Custom) for all workspaces.</div>
+            </div>
+            <button class="btn" onclick="saveStorageSettings()">💾 Save Storage Settings</button>
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(290px, 1fr)); gap:16px;">
+            <div style="border:1px solid var(--line); border-radius:10px; padding:14px; background:#f8fafc;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                    <strong>📁 Google Drive (Apps Script)</strong>
+                    <label style="font-size:0.82rem; display:flex; align-items:center; gap:5px; cursor:pointer;">
+                        <input type="checkbox" id="stDriveEnabled"> Enable
+                    </label>
+                </div>
+                <label style="display:block; font-size:0.78rem; color:var(--muted); margin-bottom:4px;">Google Apps Script Web App URL</label>
+                <input type="text" id="stDriveScriptUrl" placeholder="https://script.google.com/macros/s/.../exec" style="width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:6px; margin-bottom:10px; box-sizing:border-box;">
+                <button type="button" class="btn btn-outline" style="padding:5px 10px; font-size:0.8rem;" onclick="openScriptModal('gas')">📋 View / Copy Google Apps Script</button>
+            </div>
+            <div style="border:1px solid var(--line); border-radius:10px; padding:14px; background:#f8fafc;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                    <strong>🌐 Cloud Storage (Hostinger / S3 / HTTP)</strong>
+                    <label style="font-size:0.82rem; display:flex; align-items:center; gap:5px; cursor:pointer;">
+                        <input type="checkbox" id="stCloudEnabled"> Enable
+                    </label>
+                </div>
+                <label style="display:block; font-size:0.78rem; color:var(--muted); margin-bottom:4px;">Upload Endpoint URL</label>
+                <input type="text" id="stCloudUploadUrl" placeholder="https://yourdomain.com/upload.php" style="width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:6px; margin-bottom:8px; box-sizing:border-box;">
+                <label style="display:block; font-size:0.78rem; color:var(--muted); margin-bottom:4px;">API Secret Token (optional)</label>
+                <input type="text" id="stCloudToken" placeholder="Optional secret key" style="width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:6px; margin-bottom:10px; box-sizing:border-box;">
+                <button type="button" class="btn btn-outline" style="padding:5px 10px; font-size:0.8rem;" onclick="openScriptModal('php')">📋 View / Copy Hostinger upload.php</button>
+            </div>
+        </div>
+        <div style="margin-top:12px; display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+            <label style="font-size:0.84rem; font-weight:600;">Default Storage Provider:</label>
+            <select id="stDefaultProvider" style="padding:6px 10px; border:1px solid var(--line); border-radius:6px;">
+                <option value="google_drive">Google Drive (Apps Script)</option>
+                <option value="cloud_hostinger">Cloud Storage (Hostinger / HTTP)</option>
+            </select>
+            <span id="stSaveMsg" style="font-size:0.82rem; color:#16a34a;"></span>
+        </div>
+    </div>
+
     <div class="card">
         <h2 style="margin:0 0 12px; font-size:1.1rem;">User &amp; Workspace Access Control</h2>
         <div id="tableContainer">Fetching users...</div>
+    </div>
+</div>
+
+<!-- Script / Setup Code Modal -->
+<div class="modal-backdrop" id="scriptCodeModal">
+    <div class="modal" style="max-width:640px;">
+        <div class="modal-header">
+            <h3 id="scriptCodeTitle">Setup Script</h3>
+            <button style="border:none; background:none; font-size:1.1rem; cursor:pointer;" onclick="document.getElementById('scriptCodeModal').classList.remove('open')">✕</button>
+        </div>
+        <div class="modal-body">
+            <div id="scriptCodeHint" style="font-size:0.82rem; color:var(--muted); margin-bottom:8px;"></div>
+            <textarea id="scriptCodeArea" readonly rows="14" style="width:100%; font-family:monospace; font-size:0.78rem; padding:10px; border:1px solid var(--line); border-radius:8px; background:#0f172a; color:#e2e8f0; box-sizing:border-box;"></textarea>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-outline" onclick="document.getElementById('scriptCodeModal').classList.remove('open')">Close</button>
+            <button class="btn" onclick="copyScriptCode()">📋 Copy Code</button>
+        </div>
     </div>
 </div>
 
@@ -161,6 +223,7 @@
                 document.getElementById('adminEmailTxt').textContent = 'Logged in as ' + (user.email || user.phoneNumber);
                 await loadUsers();
                 await loadWorkspacesRegistry();
+                await loadStorageSettings();
                 renderUsersTable();
             } else {
                 alert("Access Denied: You are not a Superadmin.");
@@ -440,6 +503,113 @@
 
     function esc(s) {
         return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    async function loadStorageSettings() {
+        try {
+            const doc = await db.collection("settings").doc("storage").get();
+            if (doc.exists) {
+                const s = doc.data();
+                document.getElementById('stDriveEnabled').checked = !!s.driveEnabled;
+                document.getElementById('stDriveScriptUrl').value = s.driveScriptUrl || '';
+                document.getElementById('stCloudEnabled').checked = !!s.cloudEnabled;
+                document.getElementById('stCloudUploadUrl').value = s.cloudUploadUrl || '';
+                document.getElementById('stCloudToken').value = s.cloudToken || '';
+                document.getElementById('stDefaultProvider').value = s.defaultProvider || 'google_drive';
+            }
+        } catch (e) {
+            console.warn("Storage settings load:", e);
+        }
+    }
+
+    async function saveStorageSettings() {
+        const payload = {
+            driveEnabled: document.getElementById('stDriveEnabled').checked,
+            driveScriptUrl: document.getElementById('stDriveScriptUrl').value.trim(),
+            cloudEnabled: document.getElementById('stCloudEnabled').checked,
+            cloudUploadUrl: document.getElementById('stCloudUploadUrl').value.trim(),
+            cloudToken: document.getElementById('stCloudToken').value.trim(),
+            defaultProvider: document.getElementById('stDefaultProvider').value,
+            updatedAt: new Date().toISOString()
+        };
+        try {
+            await db.collection("settings").doc("storage").set(payload, { merge: true });
+            const msg = document.getElementById('stSaveMsg');
+            msg.textContent = '✅ Storage settings saved!';
+            setTimeout(() => { msg.textContent = ''; }, 3000);
+        } catch (e) {
+            alert('Failed to save storage settings: ' + e.message);
+        }
+    }
+
+    function openScriptModal(kind) {
+        const title = document.getElementById('scriptCodeTitle');
+        const hint = document.getElementById('scriptCodeHint');
+        const area = document.getElementById('scriptCodeArea');
+        if (kind === 'gas') {
+            title.textContent = 'Google Apps Script (Code.gs)';
+            hint.innerHTML = '1. Go to <strong>script.google.com</strong> → New Project → paste this code.<br>2. Click <strong>Deploy → New deployment → Web app</strong> (Execute as: <em>Me</em>, Who has access: <em>Anyone</em>).<br>3. Paste the Web App URL above.';
+            area.value = `function doPost(e) {
+  try {
+    var payload = JSON.parse(e.postData.contents);
+    var folderId = payload.folderId;
+    var folder = folderId ? DriveApp.getFolderById(folderId) : DriveApp.getRootFolder();
+    var bytes = Utilities.base64Decode(payload.base64Data);
+    var blob = Utilities.newBlob(bytes, payload.mimeType || 'application/octet-stream', payload.fileName || ('file_' + Date.now()));
+    var file = folder.createFile(blob);
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    var id = file.getId();
+    return ContentService.createTextOutput(JSON.stringify({
+      ok: true,
+      fileId: id,
+      name: file.getName(),
+      viewUrl: 'https://drive.google.com/file/d/' + id + '/view',
+      directImageUrl: 'https://lh3.googleusercontent.com/d/' + id
+    })).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: err.message }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}`;
+        } else {
+            title.textContent = 'Hostinger / Cloud PHP Uploader (upload.php)';
+            hint.innerHTML = 'Upload this <code>upload.php</code> into your Hostinger <code>public_html/</code> folder and paste its URL above.';
+            area.value = `<?php
+header('Access-Control-Allow-Origin: *');
+header('Access-Control-Allow-Headers: Content-Type, Authorization');
+header('Content-Type: application/json');
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(204); exit; }
+
+$SECRET = ''; // Optional: match API Secret Token in Superadmin
+if ($SECRET !== '' && ($_POST['token'] ?? '') !== $SECRET) {
+  http_response_code(403); echo json_encode(['ok'=>false,'error'=>'Invalid token']); exit;
+}
+if (!isset($_FILES['file'])) {
+  http_response_code(400); echo json_encode(['ok'=>false,'error'=>'No file uploaded']); exit;
+}
+$folder = preg_replace('/[^a-zA-Z0-9_-]/', '', $_POST['folder'] ?? 'lms');
+$dir = __DIR__ . '/uploads/' . ($folder ?: 'lms');
+if (!is_dir($dir)) mkdir($dir, 0755, true);
+
+$safeName = time() . '_' . preg_replace('/[^a-zA-Z0-9._-]/', '_', $_FILES['file']['name']);
+$dest = $dir . '/' . $safeName;
+if (move_uploaded_file($_FILES['file']['tmp_name'], $dest)) {
+  $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+  $base = $scheme . '://' . $_SERVER['HTTP_HOST'] . dirname($_SERVER['SCRIPT_NAME']);
+  $url = rtrim($base, '/') . '/uploads/' . ($folder ?: 'lms') . '/' . $safeName;
+  echo json_encode(['ok'=>true, 'url'=>$url, 'name'=>$_FILES['file']['name']]);
+} else {
+  http_response_code(500); echo json_encode(['ok'=>false, 'error'=>'Move failed']);
+}`;
+        }
+        document.getElementById('scriptCodeModal').classList.add('open');
+    }
+
+    function copyScriptCode() {
+        const area = document.getElementById('scriptCodeArea');
+        area.select();
+        document.execCommand('copy');
+        alert('Code copied to clipboard!');
     }
 
     async function updateStatus(uid, newStatus) {

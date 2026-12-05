@@ -772,12 +772,42 @@
     <div class="studio-card" style="margin-bottom:16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
       <div>
         <h3 style="margin:0;">📚 LMS &amp; Study Material</h3>
-        <div class="studio-muted">Organize modules, PDFs, Google Drive links, and video recordings for this sub-workspace.</div>
+        <div class="studio-muted">Organize modules, PDFs, Google Drive links, images, and video recordings for this sub-workspace.</div>
       </div>
       <div style="display:flex; gap:8px;">
         <button type="button" class="btn" onclick="addLmsModule()">+ Add Module / Day</button>
       </div>
     </div>
+
+    <!-- Workspace Storage & File/Image Upload -->
+    <div class="studio-card" style="margin-bottom:16px; border-top-color:var(--accent-2);">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+        <h3 style="margin:0; font-size:0.95rem;">☁ Workspace Storage &amp; File / Image Upload</h3>
+        <span class="badge-pill blue" id="lmsStorageStatusBadge">Checking storage...</span>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:12px;">
+        <label class="field-label" style="margin:0; min-width:170px;">Workspace Google Drive Link:</label>
+        <input type="text" id="wsDriveUrlInput" placeholder="https://drive.google.com/drive/folders/..." style="flex:1; min-width:220px;">
+        <button type="button" class="btn btn-outline" onclick="saveWorkspaceDriveLink()">💾 Save Drive Link</button>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr 1.2fr auto; gap:8px; align-items:end; padding-top:10px; border-top:1px dashed var(--line);">
+        <div>
+          <label class="field-label">Upload To Module</label>
+          <select id="lmsUploadModuleSel"></select>
+        </div>
+        <div>
+          <label class="field-label">Storage Provider</label>
+          <select id="lmsUploadProviderSel"></select>
+        </div>
+        <div>
+          <label class="field-label">Select File or Image</label>
+          <input type="file" id="lmsUploadFileInput" style="padding:7px; background:#fff; border:1px solid #cbd5e1; border-radius:8px; width:100%;">
+        </div>
+        <button type="button" class="btn" id="lmsUploadBtn" onclick="uploadLmsFile()">⬆ Upload to LMS</button>
+      </div>
+      <div id="lmsUploadStatus" class="studio-muted" style="margin-top:8px;"></div>
+    </div>
+
     <div id="lmsModulesList"></div>
   </div>
 
@@ -1030,6 +1060,10 @@ function initAuth() {
                   byId.set(wsId, {
                       id: wsId,
                       name: wd.name || (existing && existing.name) || wsId,
+                      ownerUid: wd.ownerUid || (existing && existing.ownerUid) || null,
+                      ownerEmail: wd.ownerEmail || (existing && existing.ownerEmail) || '',
+                      driveFolderUrl: wd.driveFolderUrl || (existing && existing.driveFolderUrl) || '',
+                      driveFolderId: wd.driveFolderId || (existing && existing.driveFolderId) || '',
                       subWorkspaces: Array.isArray(wd.subWorkspaces) && wd.subWorkspaces.length ? wd.subWorkspaces : (existing && existing.subWorkspaces) || [{id:'main', name:'General'}],
                       shared: true
                   });
@@ -1050,6 +1084,17 @@ function initAuth() {
               updateActiveStoreKeys();
           } catch(wsErr) {
               console.warn("Could not load shared workspaces:", wsErr);
+          }
+
+          // Load Global Storage Settings configured by Superadmin
+          try {
+              const stSnap = await db.collection("settings").doc("storage").get();
+              if (stSnap.exists) {
+                  globalStorageSettings = stSnap.data();
+                  renderLmsStorageUI();
+              }
+          } catch(stErr) {
+              console.warn("Could not load storage settings:", stErr);
           }
 
           if (needsReload) {
@@ -1440,6 +1485,8 @@ async function syncToFirestore() {
            };
            if (activeWs.ownerUid) wsPayload.ownerUid = activeWs.ownerUid;
            if (activeWs.ownerEmail) wsPayload.ownerEmail = activeWs.ownerEmail;
+           if (activeWs.driveFolderUrl !== undefined) wsPayload.driveFolderUrl = activeWs.driveFolderUrl;
+           if (activeWs.driveFolderId !== undefined) wsPayload.driveFolderId = activeWs.driveFolderId;
            await wsRef.set(wsPayload, { merge: true });
        }
    } catch(e) {}
@@ -2375,12 +2422,172 @@ function deleteWaTemplate(id) {
   renderWaTemplates();
 }
 
-/* ── 3. LMS & Study Material Tab ── */
+/* ── 3. LMS & Study Material Tab + Storage ── */
+let globalStorageSettings = { driveEnabled: false, driveScriptUrl: '', cloudEnabled: false, cloudUploadUrl: '', cloudToken: '', defaultProvider: 'google_drive' };
+
+function extractDriveFolderId(urlOrId) {
+  const s = String(urlOrId || '').trim();
+  if (!s) return '';
+  const m = s.match(/\/folders\/([a-zA-Z0-9_-]+)/) || s.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  if (m) return m[1];
+  return /^[a-zA-Z0-9_-]{10,}$/.test(s) ? s : '';
+}
+
+function saveWorkspaceDriveLink() {
+  const ws = workspaces.find(w => w.id === activeWsId);
+  if (!ws) return;
+  const raw = (document.getElementById('wsDriveUrlInput')?.value || '').trim();
+  ws.driveFolderUrl = raw;
+  ws.driveFolderId = extractDriveFolderId(raw);
+  localStorage.setItem('form_workspaces', JSON.stringify(workspaces));
+  syncToFirestore();
+  renderLmsStorageUI();
+  showToast(ws.driveFolderId ? 'Workspace Drive Folder saved!' : 'Drive link saved (no folder ID detected)');
+}
+
+function renderLmsStorageUI() {
+  const ws = workspaces.find(w => w.id === activeWsId);
+  const inp = document.getElementById('wsDriveUrlInput');
+  if (inp && ws) inp.value = ws.driveFolderUrl || '';
+
+  const badge = document.getElementById('lmsStorageStatusBadge');
+  const provSel = document.getElementById('lmsUploadProviderSel');
+  const modSel = document.getElementById('lmsUploadModuleSel');
+
+  if (modSel) {
+    const prev = modSel.value;
+    modSel.innerHTML = '';
+    if (!subWsData.lmsModules.length) {
+      modSel.innerHTML = '<option value="__auto__">Default (Auto-create Module 1)</option>';
+    } else {
+      subWsData.lmsModules.forEach(m => {
+        const opt = document.createElement('option');
+        opt.value = m.id;
+        opt.textContent = m.title;
+        modSel.appendChild(opt);
+      });
+      if (prev && subWsData.lmsModules.find(m => m.id === prev)) modSel.value = prev;
+    }
+  }
+
+  if (provSel) {
+    provSel.innerHTML = '';
+    const opts = [];
+    if (globalStorageSettings.driveEnabled && globalStorageSettings.driveScriptUrl) {
+      opts.push({ v: 'google_drive', t: '📁 Google Drive (Apps Script)' });
+    }
+    if (globalStorageSettings.cloudEnabled && globalStorageSettings.cloudUploadUrl) {
+      opts.push({ v: 'cloud_hostinger', t: '🌐 Cloud Storage (Hostinger / HTTP)' });
+    }
+    if (!opts.length) {
+      provSel.innerHTML = '<option value="">Not configured (Set in Superadmin)</option>';
+      if (badge) { badge.className = 'badge-pill'; badge.textContent = 'Storage Not Configured'; }
+    } else {
+      opts.forEach(o => {
+        const opt = document.createElement('option');
+        opt.value = o.v; opt.textContent = o.t;
+        if (o.v === globalStorageSettings.defaultProvider) opt.selected = true;
+        provSel.appendChild(opt);
+      });
+      if (badge) {
+        badge.className = 'badge-pill green';
+        badge.textContent = `${opts.length} Storage Active`;
+      }
+    }
+  }
+}
+
+async function uploadLmsFile() {
+  const fileInp = document.getElementById('lmsUploadFileInput');
+  const prov = document.getElementById('lmsUploadProviderSel')?.value;
+  let modId = document.getElementById('lmsUploadModuleSel')?.value;
+  const statusEl = document.getElementById('lmsUploadStatus');
+  const btn = document.getElementById('lmsUploadBtn');
+
+  if (!prov) {
+    alert('Storage is not configured yet. Ask Superadmin to enable Google Drive or Cloud Storage in Admin Panel.');
+    return;
+  }
+  const file = fileInp?.files?.[0];
+  if (!file) {
+    alert('Please select a file or image first.');
+    return;
+  }
+
+  // Ensure a target LMS module exists
+  if (!modId || modId === '__auto__' || !subWsData.lmsModules.find(m => m.id === modId)) {
+    const newMod = { id: 'mod_' + Date.now(), title: 'Module 1: Study Materials', access: 'All Registered', resources: [] };
+    subWsData.lmsModules.push(newMod);
+    modId = newMod.id;
+  }
+  const targetMod = subWsData.lmsModules.find(m => m.id === modId);
+
+  btn.disabled = true;
+  btn.textContent = 'Uploading...';
+  statusEl.textContent = `Uploading "${file.name}"...`;
+
+  try {
+    let uploadedUrl = '';
+    const isImage = /^image\//i.test(file.type) || /\.(png|jpe?g|gif|webp|svg)$/i.test(file.name);
+
+    if (prov === 'google_drive') {
+      const ws = workspaces.find(w => w.id === activeWsId);
+      const folderId = ws ? (ws.driveFolderId || extractDriveFolderId(ws.driveFolderUrl)) : '';
+      const base64Data = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+      const res = await fetch(globalStorageSettings.driveScriptUrl, {
+        method: 'POST',
+        body: JSON.stringify({
+          folderId,
+          fileName: file.name,
+          mimeType: file.type || 'application/octet-stream',
+          base64Data
+        })
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || 'Google Drive upload failed');
+      uploadedUrl = isImage ? (data.directImageUrl || data.viewUrl) : data.viewUrl;
+    } else if (prov === 'cloud_hostinger') {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('folder', activeWsId || 'lms');
+      if (globalStorageSettings.cloudToken) fd.append('token', globalStorageSettings.cloudToken);
+      const res = await fetch(globalStorageSettings.cloudUploadUrl, { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!data.ok || !data.url) throw new Error(data.error || 'Cloud upload failed');
+      uploadedUrl = data.url;
+    }
+
+    targetMod.resources = targetMod.resources || [];
+    targetMod.resources.push({
+      id: 'res_' + Date.now(),
+      title: file.name,
+      type: isImage ? 'image' : (file.type.includes('pdf') ? 'pdf' : 'file'),
+      url: uploadedUrl
+    });
+
+    fileInp.value = '';
+    await saveSubWsData();
+    renderLmsModules();
+    statusEl.innerHTML = `<span style="color:#16a34a;">✅ Uploaded &amp; added to <strong>${escapeHtml(targetMod.title)}</strong>!</span>`;
+  } catch (err) {
+    statusEl.innerHTML = `<span style="color:#dc2626;">❌ Upload failed: ${escapeHtml(err.message)}</span>`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '⬆ Upload to LMS';
+  }
+}
+
 function renderLmsModules() {
+  renderLmsStorageUI();
   const list = document.getElementById('lmsModulesList');
   if (!list) return;
   if (!subWsData.lmsModules.length) {
-    list.innerHTML = `<div class="studio-card" style="text-align:center; color:var(--muted); padding:30px;">No LMS modules yet for this sub-workspace. Click <strong>+ Add Module / Day</strong> to organize slides, PDFs, or recordings.</div>`;
+    list.innerHTML = `<div class="studio-card" style="text-align:center; color:var(--muted); padding:30px;">No LMS modules yet for this sub-workspace. Click <strong>+ Add Module / Day</strong> or upload a file above.</div>`;
     return;
   }
   list.innerHTML = subWsData.lmsModules.map(mod => `
@@ -2391,19 +2598,23 @@ function renderLmsModules() {
           <span class="badge-pill blue" style="margin-left:6px;">${escapeHtml(mod.access || 'All Registered')}</span>
         </div>
         <div style="display:flex; gap:6px;">
-          <button type="button" class="ws-add-btn" onclick="addLmsResource('${escapeHtml(mod.id)}')">+ Add Material</button>
+          <button type="button" class="ws-add-btn" onclick="addLmsResource('${escapeHtml(mod.id)}')">+ Add Link</button>
           <button type="button" class="ws-icon-btn" onclick="deleteLmsModule('${escapeHtml(mod.id)}')" title="Delete Module">🗑</button>
         </div>
       </div>
-      ${(mod.resources && mod.resources.length) ? mod.resources.map(r => `
-        <div class="lms-res-row">
-          <div>
-            <span class="badge-pill" style="margin-right:6px;">${escapeHtml(r.type.toUpperCase())}</span>
-            <a href="${escapeHtml(r.url)}" target="_blank" style="color:var(--emerald); font-weight:500; text-decoration:none;">${escapeHtml(r.title)}</a>
+      ${(mod.resources && mod.resources.length) ? mod.resources.map(r => {
+        const isImg = r.type === 'image' || /\.(png|jpe?g|gif|webp)(\?|$)/i.test(r.url || '');
+        return `<div class="lms-res-row" style="align-items:center;">
+          <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+            ${isImg ? `<img src="${escapeHtml(r.url)}" alt="${escapeHtml(r.title)}" style="width:42px; height:42px; object-fit:cover; border-radius:6px; border:1px solid var(--line); flex-shrink:0;">` : ''}
+            <div style="min-width:0;">
+              <span class="badge-pill" style="margin-right:6px;">${escapeHtml((r.type || 'link').toUpperCase())}</span>
+              <a href="${escapeHtml(r.url)}" target="_blank" style="color:var(--emerald); font-weight:500; text-decoration:none; word-break:break-all;">${escapeHtml(r.title)}</a>
+            </div>
           </div>
           <button type="button" class="ws-icon-btn" onclick="deleteLmsResource('${escapeHtml(mod.id)}','${escapeHtml(r.id)}')" title="Remove">✕</button>
-        </div>
-      `).join('') : '<div class="studio-muted">No materials added yet.</div>'}
+        </div>`;
+      }).join('') : '<div class="studio-muted">No materials added yet.</div>'}
     </div>
   `).join('');
 }
