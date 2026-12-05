@@ -747,8 +747,9 @@
                 </div>
               </div>
               <div class="player-viewport" id="playerViewport">${buildEmbedHtml(cur, activeSeekSec)}</div>
-              <div style="display:flex; justify-content:space-between; align-items:center; padding-top:4px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding-top:4px;">
                 <button type="button" class="btn btn-outline" style="padding:6px 12px; font-size:0.8rem;" onclick="stepLesson(-1)">← Previous</button>
+                ${cur ? `<button type="button" class="btn" style="padding:7px 16px; font-size:0.82rem; background:linear-gradient(135deg, #10b981 0%, #059669 100%);" onclick="completeAndNext('${esc(mod.id)}','${esc(cur.id)}')">✅ Complete &amp; Next →</button>` : ''}
                 <button type="button" class="btn" style="padding:6px 14px; font-size:0.8rem;" onclick="stepLesson(1)">Next Material →</button>
               </div>
               ${cur ? buildBookmarksBoxHtml(mod.id, cur) : ''}
@@ -980,6 +981,27 @@
       const idx = resources.findIndex(r => r.id === activeResId);
       const nextIdx = Math.max(0, Math.min(resources.length - 1, (idx === -1 ? 0 : idx) + delta));
       selectLesson(resources[nextIdx].id);
+    }
+
+    function completeAndNext(modId, resId) {
+      if (!modId || !resId) return;
+      const k = getLessonKey(modId, resId);
+      viewedMap[k] = true;
+      try { localStorage.setItem(getProgressKey(), JSON.stringify(viewedMap)); } catch (e) {}
+      if (currentReg && currentReg.id) {
+        db.collection('registrations').doc(currentReg.id).set({
+          lms_progress: viewedMap
+        }, { merge: true }).catch(() => {});
+      }
+      const mods = Array.isArray(eventData.lmsModules) ? eventData.lmsModules : [];
+      const mod = mods.find(m => m.id === modId);
+      const resources = mod ? (mod.resources || []).filter(r => r.visible !== false) : [];
+      const idx = resources.findIndex(r => r.id === resId);
+      if (idx !== -1 && idx + 1 < resources.length) {
+        activeResId = resources[idx + 1].id;
+        activeSeekSec = 0;
+      }
+      renderCoursePlayer();
     }
 
     init();
