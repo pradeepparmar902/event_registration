@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Student LMS Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ink: #0f172a;
+      --muted: #64748b;
+      --line: #e2e8f0;
+      --card: #ffffff;
+      --primary: #4f46e5;
+      --primary-grad: linear-gradient(135deg, #4f46e5 0%, #2563eb 100%);
+      --header-grad: linear-gradient(90deg, #1e1b4b 0%, #312e81 55%, #1d4ed8 100%);
+      --page-bg: linear-gradient(135deg, #eef2ff 0%, #f0f9ff 52%, #ecfdf5 100%);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--page-bg);
+      background-attachment: fixed;
+      color: var(--ink);
+      padding-bottom: 48px;
+    }
+    .portal-header {
+      background: var(--header-grad);
+      color: #fff;
+      padding: 22px 20px;
+      box-shadow: 0 4px 20px rgba(30,27,75,0.18);
+    }
+    .portal-header-inner {
+      max-width: 900px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .portal-header h1 {
+      margin: 0;
+      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+      font-size: 1.4rem;
+    }
+    .portal-meta { font-size: 0.85rem; color: rgba(224,231,255,0.88); margin-top: 4px; }
+    .container { max-width: 900px; margin: 22px auto 0; padding: 0 16px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 4px 16px rgba(15,23,42,0.06);
+    }
+    .card h2 {
+      margin: 0 0 12px;
+      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+      font-size: 1.05rem;
+    }
+    .field-label { display: block; font-size: 0.82rem; font-weight: 600; color: #334155; margin-bottom: 6px; }
+    input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 0.92rem;
+      background: #f8fafc;
+      margin-bottom: 12px;
+    }
+    input:focus { outline: none; background: #fff; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79,70,229,0.14); }
+    .btn {
+      background: var(--primary-grad);
+      color: #fff;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+    }
+    .btn-ghost {
+      background: rgba(255,255,255,0.15);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.3);
+      padding: 7px 12px;
+      font-size: 0.82rem;
+    }
+    .pill {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      background: #eff6ff;
+      color: #1d4ed8;
+    }
+    .pill.green { background: #dcfce7; color: #15803d; }
+    .pill.amber { background: #fef3c7; color: #b45309; }
+    .notice-box {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-left: 4px solid #f59e0b;
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      font-size: 0.88rem;
+      white-space: pre-wrap;
+    }
+    .res-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      margin-top: 8px;
+      background: #f8fafc;
+      flex-wrap: wrap;
+    }
+    .res-thumb {
+      width: 48px;
+      height: 48px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      cursor: pointer;
+    }
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15,23,42,0.55);
+      backdrop-filter: blur(4px);
+      z-index: 999;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff;
+      border-radius: 14px;
+      max-width: 720px;
+      width: 100%;
+      overflow: hidden;
+      box-shadow: 0 24px 48px rgba(15,23,42,0.25);
+    }
+    .modal-head {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .modal-body { padding: 16px; max-height: 70vh; overflow: auto; text-align: center; }
+    .modal-foot { padding: 12px 18px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; gap: 8px; background: #f8fafc; }
+  </style>
+</head>
+<body>
+  <header class="portal-header">
+    <div class="portal-header-inner">
+      <div>
+        <h1 id="evTitle">Student LMS Portal</h1>
+        <div class="portal-meta" id="evMeta">Loading program details...</div>
+      </div>
+      <div id="userBadgeWrap" style="display:none; align-items:center; gap:8px;">
+        <span class="pill green" id="userRegPill"></span>
+        <button class="btn btn-ghost" onclick="logoutPortal()">Switch User</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Login Card -->
+    <div class="card" id="loginCard" style="max-width:460px; margin:32px auto;">
+      <h2>🔑 Access Your Study Material</h2>
+      <p style="font-size:0.86rem; color:var(--muted); margin-top:0;">Enter your Registration Number and Mobile Number (or Email) to view unlocked LMS materials and announcements.</p>
+      <label class="field-label">Registration Number</label>
+      <input type="text" id="inpReg" placeholder="e.g. MMPEF 0001 2026">
+      <label class="field-label">Registered Mobile Number or Email</label>
+      <input type="text" id="inpContact" placeholder="e.g. 9819984437 or email@example.com">
+      <div id="loginErr" style="color:#dc2626; font-size:0.82rem; margin-bottom:10px; display:none;"></div>
+      <button class="btn" style="width:100%; justify-content:center;" id="loginBtn" onclick="verifyAndEnter()">Unlock LMS Portal →</button>
+    </div>
+
+    <!-- Portal Content -->
+    <div id="portalBody" style="display:none;">
+      <div class="card" id="noticesCard" style="display:none;">
+        <h2>📢 Announcements &amp; Notice Board</h2>
+        <div id="noticesList"></div>
+      </div>
+
+      <div id="lmsSectionsWrap"></div>
+    </div>
+  </main>
+
+  <div class="modal-backdrop" id="previewModal">
+    <div class="modal">
+      <div class="modal-head">
+        <strong id="previewTitle">Preview</strong>
+        <button style="border:none; background:none; font-size:1.1rem; cursor:pointer;" onclick="document.getElementById('previewModal').classList.remove('open')">✕</button>
+      </div>
+      <div class="modal-body" id="previewBody"></div>
+      <div class="modal-foot">
+        <a id="previewExtLink" href="#" target="_blank" rel="noopener noreferrer" class="btn" style="padding:7px 14px; font-size:0.82rem;">↗ Open in New Tab</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/10.8.1/firebase-app-compat.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/10.8.1/firebase-firestore-compat.min.js"></script>
+  <script src="./firebase-config.js?v=5"></script>
+  <script>
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+    const params = new URLSearchParams(window.location.search);
+    const slug = params.get('slug') || '';
+    let eventData = null;
+    let currentReg = null;
+
+    function esc(s) {
+      return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function getDriveImg(url) {
+      const s = String(url || '').trim();
+      const m = s.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/) || s.match(/drive\.google\.com\/open\?id=([a-zA-Z0-9_-]+)/);
+      return m ? `https://lh3.googleusercontent.com/d/${m[1]}` : s;
+    }
+
+    function openPreview(url, title, type) {
+      document.getElementById('previewTitle').textContent = title || 'Material';
+      document.getElementById('previewExtLink').href = url;
+      const body = document.getElementById('previewBody');
+      const isImg = type === 'image' || /\.(png|jpe?g|gif|webp|svg)(\?|$)/i.test(url || '');
+      const dm = String(url || '').match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+      if (isImg) {
+        body.innerHTML = `<img src="${esc(getDriveImg(url))}" style="max-width:100%; max-height:60vh; border-radius:8px;">`;
+      } else if (dm) {
+        body.innerHTML = `<iframe src="https://drive.google.com/file/d/${esc(dm[1])}/preview" style="width:100%; height:60vh; border:none; border-radius:8px;"></iframe>`;
+      } else {
+        body.innerHTML = `<p style="color:var(--muted);">Click <strong>↗ Open in New Tab</strong> below to view this resource.</p>`;
+      }
+      document.getElementById('previewModal').classList.add('open');
+    }
+
+    async function init() {
+      if (!slug) {
+        document.getElementById('evTitle').textContent = 'No Event Specified';
+        document.getElementById('loginCard').style.display = 'none';
+        return;
+      }
+      const evSnap = await db.collection('events').doc(slug).get();
+      if (!evSnap.exists) {
+        document.getElementById('evTitle').textContent = 'Event Not Found';
+        document.getElementById('loginCard').style.display = 'none';
+        return;
+      }
+      eventData = evSnap.data();
+      document.getElementById('evTitle').textContent = eventData.formTitle || eventData.name || 'Student LMS Portal';
+      document.getElementById('evMeta').textContent = [eventData.name, eventData.eventDate, eventData.venue].filter(Boolean).join(' • ');
+
+      const saved = localStorage.getItem('portal_reg_' + slug);
+      if (saved) {
+        try {
+          currentReg = JSON.parse(saved);
+          renderPortal();
+          return;
+        } catch (e) {}
+      }
+      const preReg = params.get('reg');
+      if (preReg) document.getElementById('inpReg').value = preReg;
+    }
+
+    async function verifyAndEnter() {
+      const regInp = document.getElementById('inpReg').value.trim().toLowerCase();
+      const contactInp = document.getElementById('inpContact').value.trim().toLowerCase().replace(/[^a-z0-9@.]/g, '');
+      const errEl = document.getElementById('loginErr');
+      const btn = document.getElementById('loginBtn');
+      errEl.style.display = 'none';
+      if (!regInp || !contactInp) {
+        errEl.textContent = 'Please enter both Registration Number and Mobile/Email.';
+        errEl.style.display = 'block';
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = 'Verifying...';
+      try {
+        const snap = await db.collection('registrations').where('event_slug', '==', slug).get();
+        let matched = null;
+        snap.forEach(doc => {
+          const d = doc.data();
+          const rNum = String(d.reg_number || '').trim().toLowerCase();
+          if (rNum !== regInp) return;
+          const rawStr = Object.values(d.data || {}).map(v => String(v || '').toLowerCase().replace(/[^a-z0-9@.]/g, '')).join(' ');
+          if (rawStr.includes(contactInp)) {
+            matched = { id: doc.id, ...d };
+          }
+        });
+        if (!matched) throw new Error('No matching registration found. Check your Reg # and Mobile/Email.');
+        currentReg = matched;
+        localStorage.setItem('portal_reg_' + slug, JSON.stringify(matched));
+        renderPortal();
+      } catch (e) {
+        errEl.textContent = e.message;
+        errEl.style.display = 'block';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Unlock LMS Portal →';
+      }
+    }
+
+    function logoutPortal() {
+      localStorage.removeItem('portal_reg_' + slug);
+      currentReg = null;
+      document.getElementById('portalBody').style.display = 'none';
+      document.getElementById('userBadgeWrap').style.display = 'none';
+      document.getElementById('loginCard').style.display = 'block';
+    }
+
+    function canAccessModule(mod) {
+      const acc = mod.access || 'All Registered';
+      const st = (currentReg && currentReg.status) || 'Pending';
+      if (acc === 'All Registered' || acc === 'Sub-Workspaces') return true;
+      if (acc === 'Approved Only') return st === 'Approved';
+      if (acc === 'Attended Only') return st === 'Attended';
+      if (acc === 'Individual Users') return Array.isArray(mod.allowedUserIds) && currentReg && mod.allowedUserIds.includes(currentReg.id);
+      return true;
+    }
+
+    function renderPortal() {
+      document.getElementById('loginCard').style.display = 'none';
+      document.getElementById('portalBody').style.display = 'block';
+      document.getElementById('userBadgeWrap').style.display = 'flex';
+      document.getElementById('userRegPill').textContent = `${currentReg.reg_number || ''} (${currentReg.status || 'Pending'})`;
+
+      const notices = Array.isArray(eventData.publicNotes) ? eventData.publicNotes : [];
+      const nCard = document.getElementById('noticesCard');
+      if (notices.length) {
+        nCard.style.display = 'block';
+        document.getElementById('noticesList').innerHTML = notices.map(n => `
+          <div class="notice-box">${esc(n.text)}<div style="font-size:0.72rem; color:var(--muted); margin-top:4px;">${esc(new Date(n.createdAt).toLocaleString())}</div></div>
+        `).join('');
+      } else {
+        nCard.style.display = 'none';
+      }
+
+      const mods = Array.isArray(eventData.lmsModules) ? eventData.lmsModules : [];
+      const wrap = document.getElementById('lmsSectionsWrap');
+      if (!mods.length) {
+        wrap.innerHTML = '<div class="card" style="text-align:center; color:var(--muted);">No study materials have been published yet.</div>';
+        return;
+      }
+
+      wrap.innerHTML = mods.map(m => {
+        const unlocked = canAccessModule(m);
+        const resources = (m.resources || []).filter(r => r.visible !== false);
+        if (!unlocked) {
+          return `<div class="card" style="opacity:0.72;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <h2 style="margin:0;">🔒 ${esc(m.title)}</h2>
+              <span class="pill amber">Requires: ${esc(m.access)}</span>
+            </div>
+            <p style="font-size:0.84rem; color:var(--muted); margin:8px 0 0;">This section is locked for your current status (${esc(currentReg.status || 'Pending')}).</p>
+          </div>`;
+        }
+        return `<div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <h2 style="margin:0;">📚 ${esc(m.title)}</h2>
+            <span class="pill green">Unlocked</span>
+          </div>
+          ${resources.length ? resources.map(r => {
+            const isImg = r.type === 'image' || /\.(png|jpe?g|gif|webp)(\?|$)/i.test(r.url || '');
+            return `<div class="res-item">
+              <div style="display:flex; align-items:center; gap:10px; min-width:0; flex:1;">
+                ${isImg ? `<img class="res-thumb" src="${esc(getDriveImg(r.url))}" onclick="openPreview('${esc(r.url)}','${esc(r.title)}','image')">` : ''}
+                <div style="min-width:0;">
+                  <span class="pill" style="margin-right:6px;">${esc((r.type || 'link').toUpperCase())}</span>
+                  <strong>${esc(r.title)}</strong>
+                </div>
+              </div>
+              <button class="btn" style="padding:6px 12px; font-size:0.8rem;" onclick="openPreview('${esc(r.url)}','${esc(r.title)}','${esc(r.type || 'link')}')">View / Open</button>
+            </div>`;
+          }).join('') : '<div style="color:var(--muted); font-size:0.84rem;">No visible materials in this section yet.</div>'}
+        </div>`;
+      }).join('');
+    }
+
+    init();
+  </script>
+</body>
+</html>

@@ -802,6 +802,7 @@
           <div class="studio-muted" id="lmsContextBanner">Viewing: <strong>General</strong></div>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <button type="button" class="btn btn-outline" onclick="openUserLmsPreview()" style="border-color:#059669; color:#059669;">👁 Preview User LMS</button>
           <button type="button" class="btn btn-outline" id="toggleLmsUploadBtn" onclick="toggleLmsUploadCard()">⬆ Upload File / Storage ▾</button>
           <button type="button" class="btn" id="lmsAddModBtn" onclick="addLmsModule()">+ Add Module / Day</button>
         </div>
@@ -995,6 +996,38 @@
     <div class="ws-modal-foot">
       <button type="button" class="btn btn-ghost" onclick="closeLmsAddLinkModal()">Cancel</button>
       <button type="button" class="btn" onclick="saveLmsAddLink()">💾 Add to Section</button>
+    </div>
+  </div>
+</div>
+
+<!-- User LMS Preview Modal -->
+<div class="ws-modal-backdrop" id="userLmsPreviewModal">
+  <div class="ws-modal" style="max-width:860px; border-top-color:#059669;">
+    <div class="ws-modal-head">
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <h3 style="margin:0;">👁 Registered User LMS View</h3>
+        <select id="lmsPrevStatusSel" onchange="renderUserLmsPreview()" style="width:auto; padding:4px 8px; font-size:0.78rem;">
+          <option value="Pending">Simulate: Registered (Pending)</option>
+          <option value="Approved">Simulate: Approved User</option>
+          <option value="Attended">Simulate: Attended User</option>
+        </select>
+        <div style="display:inline-flex; background:var(--paper); border:1px solid var(--line); border-radius:7px; padding:2px;">
+          <button type="button" class="ws-icon-btn" id="lmsPrevDeskBtn" onclick="setLmsPrevWidth('desktop')" style="padding:4px 8px; font-weight:600; background:var(--emerald); color:#fff;">🖥 Desktop</button>
+          <button type="button" class="ws-icon-btn" id="lmsPrevMobBtn" onclick="setLmsPrevWidth('mobile')" style="padding:4px 8px; font-weight:600;">📱 Mobile</button>
+        </div>
+      </div>
+      <button type="button" class="ws-icon-btn" style="font-size:1.1rem;" onclick="document.getElementById('userLmsPreviewModal').classList.remove('open')">✕</button>
+    </div>
+    <div class="ws-modal-body" style="background:var(--page-bg); max-height:72vh; overflow:auto; align-items:center;">
+      <div id="userLmsPreviewFrame" style="width:100%; max-width:800px; margin:0 auto; border-radius:14px; overflow:hidden; border:1px solid var(--line); background:#fff; box-shadow:0 12px 30px rgba(15,23,42,0.12); transition:max-width 0.2s ease;"></div>
+    </div>
+    <div class="ws-modal-foot" style="justify-content:space-between; flex-wrap:wrap;">
+      <div class="studio-muted" id="lmsPrevPortalHint" style="font-size:0.78rem;"></div>
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="btn btn-outline" id="lmsPrevCopyBtn" style="display:none;" onclick="copyPortalLink()">📋 Copy Portal Link</button>
+        <a id="lmsPrevLiveLink" href="#" target="_blank" class="btn" style="text-decoration:none; display:none; background:#059669;">↗ Open Live Portal</a>
+        <button type="button" class="btn btn-ghost" onclick="document.getElementById('userLmsPreviewModal').classList.remove('open')">Close</button>
+      </div>
     </div>
   </div>
 </div>
@@ -3762,6 +3795,129 @@ function saveLmsAddLink() {
   saveSubWsData();
   renderLmsModules();
   showToast('Material added!');
+}
+
+/* ── User LMS Live Preview Modal ── */
+function setLmsPrevWidth(mode) {
+  const frame = document.getElementById('userLmsPreviewFrame');
+  const dBtn = document.getElementById('lmsPrevDeskBtn');
+  const mBtn = document.getElementById('lmsPrevMobBtn');
+  if (!frame) return;
+  if (mode === 'mobile') {
+    frame.style.maxWidth = '380px';
+    mBtn.style.background = 'var(--emerald)'; mBtn.style.color = '#fff';
+    dBtn.style.background = 'transparent'; dBtn.style.color = 'var(--muted)';
+  } else {
+    frame.style.maxWidth = '800px';
+    dBtn.style.background = 'var(--emerald)'; dBtn.style.color = '#fff';
+    mBtn.style.background = 'transparent'; mBtn.style.color = 'var(--muted)';
+  }
+}
+
+function getLivePortalUrl() {
+  const ev = store.events[store.activeId];
+  if (!ev || !ev.generated || !ev.slug) return '';
+  const base = window.location.href.split('?')[0].replace(/index\.html$/, '').replace(/\/$/, '');
+  return base + `/portal.html?slug=${encodeURIComponent(ev.slug)}`;
+}
+
+function copyPortalLink() {
+  const url = getLivePortalUrl();
+  if (!url) return;
+  navigator.clipboard.writeText(url).then(() => showToast('Portal link copied!'));
+}
+
+function openUserLmsPreview() {
+  saveSubWsData(); // Ensure latest visible modules & notices sync to event
+  renderUserLmsPreview();
+  const url = getLivePortalUrl();
+  const liveLink = document.getElementById('lmsPrevLiveLink');
+  const copyBtn = document.getElementById('lmsPrevCopyBtn');
+  const hint = document.getElementById('lmsPrevPortalHint');
+  if (url) {
+    liveLink.href = url;
+    liveLink.style.display = 'inline-flex';
+    copyBtn.style.display = 'inline-flex';
+    hint.textContent = 'Live Portal URL ready to share with registered users.';
+  } else {
+    liveLink.style.display = 'none';
+    copyBtn.style.display = 'none';
+    hint.textContent = 'Generate your form in 📝 Form & QR to get a live Portal URL.';
+  }
+  document.getElementById('userLmsPreviewModal').classList.add('open');
+}
+
+function renderUserLmsPreview() {
+  const frame = document.getElementById('userLmsPreviewFrame');
+  if (!frame) return;
+  const simStatus = document.getElementById('lmsPrevStatusSel')?.value || 'Pending';
+  const ev = store.events[store.activeId] || {};
+  const ws = workspaces.find(w => w.id === activeWsId);
+  const sub = ws && (ws.subWorkspaces || []).find(s => s.id === activeSubWsId);
+  const title = ev.formTitle || ev.name || (sub ? sub.name : 'Student LMS Portal');
+  const meta = [ev.name, ev.date, ev.venue].filter(Boolean).join(' • ') || `${ws ? ws.name : ''} / ${sub ? sub.name : ''}`;
+
+  const notices = Array.isArray(subWsData.publicNotes) ? subWsData.publicNotes : [];
+  const noticesHtml = notices.length ? `
+    <div style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:14px 16px; margin-bottom:14px;">
+      <div style="font-weight:700; font-size:0.95rem; margin-bottom:8px;">📢 Announcements &amp; Notice Board</div>
+      ${notices.map(n => `<div style="background:#fffbeb; border:1px solid #fde68a; border-left:4px solid #f59e0b; border-radius:8px; padding:10px 12px; margin-bottom:6px; font-size:0.84rem; white-space:pre-wrap;">${escapeHtml(n.text)}</div>`).join('')}
+    </div>` : '';
+
+  const mods = Array.isArray(subWsData.lmsModules) ? subWsData.lmsModules : [];
+  const modsHtml = mods.length ? mods.map(m => {
+    const acc = m.access || 'All Registered';
+    let unlocked = true;
+    if (acc === 'Approved Only') unlocked = (simStatus === 'Approved');
+    if (acc === 'Attended Only') unlocked = (simStatus === 'Attended');
+    if (acc === 'Sub-Workspaces') unlocked = !Array.isArray(m.allowedSubWsIds) || m.allowedSubWsIds.includes(activeSubWsId);
+
+    const visibleRes = (m.resources || []).filter(r => r.visible !== false && !isMasterItemHidden(r.fileId, r.url));
+    if (!unlocked) {
+      return `<div style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:14px 16px; margin-bottom:12px; opacity:0.68;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong>🔒 ${escapeHtml(m.title)}</strong>
+          <span class="badge-pill" style="background:#fef3c7; color:#b45309;">Requires: ${escapeHtml(acc)}</span>
+        </div>
+        <div style="font-size:0.8rem; color:#64748b; margin-top:6px;">Locked for simulated status: ${escapeHtml(simStatus)}</div>
+      </div>`;
+    }
+
+    return `<div style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:14px 16px; margin-bottom:12px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <strong style="font-size:0.96rem;">📚 ${escapeHtml(m.title)}</strong>
+        <span class="badge-pill green">Unlocked</span>
+      </div>
+      ${visibleRes.length ? visibleRes.map(r => {
+        const isImg = r.type === 'image' || /\.(png|jpe?g|gif|webp)(\?|$)/i.test(r.url || '');
+        const thumb = isImg ? getDriveDirectImageUrl(r.url) : '';
+        return `<div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 10px; border:1px solid #e2e8f0; border-radius:8px; background:#f8fafc; margin-top:6px;">
+          <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+            ${isImg ? `<img src="${escapeHtml(thumb)}" style="width:40px; height:40px; object-fit:cover; border-radius:6px; border:1px solid #e2e8f0;">` : ''}
+            <div style="min-width:0;">
+              <span class="badge-pill" style="margin-right:5px;">${escapeHtml((r.type || 'link').toUpperCase())}</span>
+              <span style="font-weight:600; font-size:0.84rem;">${escapeHtml(r.title)}</span>
+            </div>
+          </div>
+          <button type="button" class="btn" style="padding:5px 10px; font-size:0.76rem;" onclick="previewLmsItem('${escapeHtml(r.url)}','${escapeHtml(r.title)}','${escapeHtml(r.type || 'link')}')">View</button>
+        </div>`;
+      }).join('') : '<div style="font-size:0.82rem; color:#64748b;">No visible materials in this section (all hidden or empty).</div>'}
+    </div>`;
+  }).join('') : '<div style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:24px; text-align:center; color:#64748b;">No LMS sections created yet.</div>';
+
+  frame.innerHTML = `
+    <div style="background:var(--topbar-grad); color:#fff; padding:18px 20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+      <div>
+        <div style="font-weight:700; font-size:1.1rem;">${escapeHtml(title)}</div>
+        <div style="font-size:0.78rem; opacity:0.85; margin-top:2px;">${escapeHtml(meta)}</div>
+      </div>
+      <span class="badge-pill green">Reg #0001 (${escapeHtml(simStatus)})</span>
+    </div>
+    <div style="padding:16px; background:var(--page-bg);">
+      ${noticesHtml}
+      ${modsHtml}
+    </div>
+  `;
 }
 function deleteLmsResource(modId, resId) {
   const mod = subWsData.lmsModules.find(m => m.id === modId);
