@@ -926,11 +926,11 @@ function renderWorkspaceSelect() {
     const initials = (ws.name || 'W').trim().slice(0, 2).toUpperCase();
     item.innerHTML = `
       <div class="ws-item-main">
-        <span class="ws-avatar">${escHtml(initials)}</span>
-        <span class="ws-name" title="${escHtml(ws.name)}">${escHtml(ws.name)}</span>
+        <span class="ws-avatar">${escapeHtml(initials)}</span>
+        <span class="ws-name" title="${escapeHtml(ws.name)}">${escapeHtml(ws.name)}</span>
       </div>
       <div class="ws-item-actions">
-        <button type="button" class="ws-icon-btn" title="Rename Workspace" onclick="event.stopPropagation(); renameWorkspace('${escHtml(ws.id)}')">✏</button>
+        <button type="button" class="ws-icon-btn" title="Rename Workspace" onclick="event.stopPropagation(); renameWorkspace('${escapeHtml(ws.id)}')">✏</button>
       </div>
     `;
     wsList.appendChild(item);
@@ -943,9 +943,9 @@ function renderWorkspaceSelect() {
     item.className = 'subws-item' + (isAct ? ' active' : '');
     item.onclick = () => switchSubWorkspace(sub.id);
     item.innerHTML = `
-      <span class="ws-name" title="${escHtml(sub.name)}">↳ ${escHtml(sub.name)}</span>
+      <span class="ws-name" title="${escapeHtml(sub.name)}">↳ ${escapeHtml(sub.name)}</span>
       <div class="ws-item-actions">
-        <button type="button" class="ws-icon-btn" title="Rename Sub-Workspace" onclick="event.stopPropagation(); renameSubWorkspace('${escHtml(sub.id)}')">✏</button>
+        <button type="button" class="ws-icon-btn" title="Rename Sub-Workspace" onclick="event.stopPropagation(); renameSubWorkspace('${escapeHtml(sub.id)}')">✏</button>
       </div>
     `;
     subList.appendChild(item);
