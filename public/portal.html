@@ -607,6 +607,8 @@
       if (!vp) return;
       const tParam = sec > 0 ? `?t=${sec}` : '';
       vp.innerHTML = `<iframe id="portalDriveFrame" src="https://drive.google.com/file/d/${esc(fileId)}/preview${tParam}" style="width:100%; height:440px; border:none;" allow="autoplay"></iframe>`;
+      const hint = document.getElementById('bmDriveHint');
+      if (hint) hint.style.display = 'block';
     }
 
     function syncVideoTimeToInput(vid) {
@@ -742,9 +744,12 @@
 
     function buildBookmarksBoxHtml(modId, cur) {
       return `<div class="bm-box">
-        <div style="font-weight:700; font-size:0.9rem; margin-bottom:8px;">🔖 Bookmarks &amp; Personal Notes</div>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+          <strong style="font-size:0.9rem;">🔖 Bookmarks &amp; Personal Notes</strong>
+          <span id="bmDriveHint" style="display:none; font-size:0.75rem; color:#b45309; background:#fef3c7; padding:2px 8px; border-radius:999px;">Pause Drive video &amp; enter timestamp (e.g. 0:15)</span>
+        </div>
         <div class="bm-bar">
-          <input type="text" id="bmTimeInp" placeholder="Time (e.g. 0:15)" style="width:115px;" title="Auto-filled for video, or enter mm:ss">
+          <input type="text" id="bmTimeInp" placeholder="Time (e.g. 0:15)" style="width:125px;" title="Auto-filled for MP4 video, or enter mm:ss from Drive player">
           <input type="text" id="bmTextInp" placeholder="Write a bookmark label or note for this screen..." style="flex:1; min-width:200px;" onfocus="pauseVideoForNote()">
           <button type="button" class="btn btn-outline" style="padding:7px 12px; font-size:0.8rem;" onclick="addBookmarkOrNote('bookmark')">🔖 Bookmark</button>
           <button type="button" class="btn" style="padding:7px 12px; font-size:0.8rem;" onclick="addBookmarkOrNote('note')">📝 Save Note</button>
@@ -767,10 +772,21 @@
 
       const timeInp = document.getElementById('bmTimeInp');
       const textInp = document.getElementById('bmTextInp');
-      let sec = parseTimeToSeconds(timeInp ? timeInp.value : '');
-      if ((!timeInp || !timeInp.value.trim()) && vid && !isNaN(vid.currentTime)) {
-        sec = Math.floor(vid.currentTime);
+      const rawTime = timeInp ? timeInp.value.trim() : '';
+      let sec = parseTimeToSeconds(rawTime);
+      if (!rawTime) {
+        if (vid && !isNaN(vid.currentTime)) {
+          sec = Math.floor(vid.currentTime);
+        } else if (document.getElementById('portalDriveFrame')) {
+          if (timeInp) {
+            timeInp.style.borderColor = '#ef4444';
+            timeInp.focus();
+          }
+          alert('Please enter the video timestamp (e.g. 0:15) shown on the Drive player.');
+          return;
+        }
       }
+      if (timeInp) timeInp.style.borderColor = '#cbd5e1';
       const text = (textInp ? textInp.value : '').trim() || (kind === 'bookmark' ? `Bookmarked at ${formatSeconds(sec)}` : '');
       if (kind === 'note' && !text) {
         alert('Please write a note first.');
