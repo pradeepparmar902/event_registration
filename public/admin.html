@@ -90,6 +90,24 @@
     </div>
 </div>
 
+<!-- Manage Workspace Members Modal (Per Workspace) -->
+<div class="modal-backdrop" id="wsMembersModal">
+    <div class="modal">
+        <div class="modal-header">
+            <h3 id="wsMembersTitle">👥 Manage Workspace Access</h3>
+            <button style="border:none; background:none; font-size:1.1rem; cursor:pointer;" onclick="closeWsMembersModal()">✕</button>
+        </div>
+        <div class="modal-body">
+            <div id="wsMembersSub" style="font-size:0.85rem; color:var(--muted); margin-bottom:12px;"></div>
+            <div id="wsMembersCheckList"></div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-outline" onclick="closeWsMembersModal()">Cancel</button>
+            <button class="btn" onclick="saveWsMembers()">💾 Save Access</button>
+        </div>
+    </div>
+</div>
+
 <!-- Manage User Workspace Access Modal -->
 <div class="modal-backdrop" id="wsAccessModal">
     <div class="modal">
@@ -141,8 +159,9 @@
                 document.getElementById('authBlock').style.display = 'none';
                 document.getElementById('adminApp').style.display = 'block';
                 document.getElementById('adminEmailTxt').textContent = 'Logged in as ' + (user.email || user.phoneNumber);
+                await loadUsers();
                 await loadWorkspacesRegistry();
-                loadUsers();
+                renderUsersTable();
             } else {
                 alert("Access Denied: You are not a Superadmin.");
                 firebase.auth().signOut();
@@ -160,6 +179,13 @@
     let allWorkspaces = [];
     let allUsersCache = [];
     let editingUserUid = null;
+    let editingWsId = null;
+
+    function resolveUserLabel(uid, fallbackEmail) {
+        const u = allUsersCache.find(x => x.id === uid);
+        if (u) return u.email || u.phone || uid;
+        return fallbackEmail || uid || 'Unknown';
+    }
 
     async function loadWorkspacesRegistry() {
         const box = document.getElementById('wsRegistryContainer');
@@ -168,17 +194,84 @@
             allWorkspaces = [];
             snap.forEach(doc => allWorkspaces.push({ id: doc.id, ...doc.data() }));
             if (allWorkspaces.length === 0) {
-                box.innerHTML = 'No shared workspaces registered yet. Click <strong>🔄 Import User Workspaces</strong> to pull existing workspaces (like MMP Education) from user profiles.';
+                box.innerHTML = 'No shared workspaces registered yet. Click <strong>🔄 Import User Workspaces</strong> to pull existing workspaces from user profiles.';
                 return;
             }
-            box.innerHTML = allWorkspaces.map(w => {
-                const count = Array.isArray(w.allowedUids) ? w.allowedUids.length : 0;
-                return `<span class="ws-pill">${esc(w.name || w.id)} <span style="opacity:0.7;">(${count} users)</span>
-                    <button onclick="deleteAdminWorkspace('${esc(w.id)}','${esc(w.name || w.id)}')" title="Remove Workspace" style="border:none; background:none; color:#dc2626; cursor:pointer; font-weight:700; margin-left:4px;">×</button>
-                </span>`;
-            }).join('');
+            let html = '<table><thead><tr><th>Workspace</th><th>Owner</th><th>Users With Access</th><th>Actions</th></tr></thead><tbody>';
+            allWorkspaces.forEach(w => {
+                const ownerLabel = resolveUserLabel(w.ownerUid, w.ownerEmail);
+                const allowed = Array.isArray(w.allowedUids) ? w.allowedUids : [];
+                const memberPills = allowed.length
+                    ? allowed.map(uid => `<span class="ws-pill">${esc(resolveUserLabel(uid))}
+                        <button onclick="removeUserFromWs('${esc(w.id)}','${esc(uid)}')" title="Remove access" style="border:none; background:none; color:#dc2626; cursor:pointer; font-weight:700; margin-left:3px;">×</button>
+                      </span>`).join('')
+                    : '<span style="color:var(--muted); font-size:0.8rem;">No users assigned</span>';
+
+                html += `<tr>
+                    <td><strong>${esc(w.name || w.id)}</strong></td>
+                    <td><span class="ws-pill" style="background:#f5f3ff; color:#6d28d9; border-color:#ddd6fe;">👑 ${esc(ownerLabel)}</span></td>
+                    <td>${memberPills}</td>
+                    <td style="display:flex; gap:6px; flex-wrap:wrap;">
+                        <button class="btn btn-outline" style="padding:4px 8px; font-size:0.8rem;" onclick="openWsMembersModal('${esc(w.id)}')">👥 Give / Remove Access</button>
+                        <button class="btn btn-danger" style="padding:4px 8px; font-size:0.8rem;" onclick="deleteAdminWorkspace('${esc(w.id)}','${esc(w.name || w.id)}')">🗑 Delete</button>
+                    </td>
+                </tr>`;
+            });
+            html += '</tbody></table>';
+            box.innerHTML = html;
         } catch (e) {
             box.innerHTML = `<span style="color:red">Error loading workspaces: ${e.message}</span>`;
+        }
+    }
+
+    async function removeUserFromWs(wsId, uid) {
+        const w = allWorkspaces.find(x => x.id === wsId);
+        if (!w) return;
+        const next = (w.allowedUids || []).filter(id => id !== uid);
+        await db.collection("workspaces").doc(wsId).update({ allowedUids: next, updatedAt: new Date().toISOString() });
+        await loadWorkspacesRegistry();
+        renderUsersTable();
+    }
+
+    function openWsMembersModal(wsId) {
+        editingWsId = wsId;
+        const w = allWorkspaces.find(x => x.id === wsId);
+        if (!w) return;
+        document.getElementById('wsMembersTitle').textContent = `👥 Access for "${w.name || w.id}"`;
+        document.getElementById('wsMembersSub').textContent = `Owner: ${resolveUserLabel(w.ownerUid, w.ownerEmail)} — Check users who should have access:`;
+        const list = document.getElementById('wsMembersCheckList');
+        const allowed = new Set(Array.isArray(w.allowedUids) ? w.allowedUids : []);
+        list.innerHTML = allUsersCache.map(u => {
+            const label = u.email || u.phone || u.id;
+            const role = u.role || 'coordinator';
+            return `<div class="ws-check-row">
+                <label>
+                    <input type="checkbox" class="ws-member-cb" value="${esc(u.id)}" ${allowed.has(u.id) ? 'checked' : ''}>
+                    <span>${esc(label)} <span style="color:var(--muted); font-size:0.78rem;">(${esc(role)})</span></span>
+                </label>
+            </div>`;
+        }).join('');
+        document.getElementById('wsMembersModal').classList.add('open');
+    }
+
+    function closeWsMembersModal() {
+        document.getElementById('wsMembersModal').classList.remove('open');
+        editingWsId = null;
+    }
+
+    async function saveWsMembers() {
+        if (!editingWsId) return;
+        const checkedUids = Array.from(document.querySelectorAll('.ws-member-cb:checked')).map(cb => cb.value);
+        try {
+            await db.collection("workspaces").doc(editingWsId).update({
+                allowedUids: checkedUids,
+                updatedAt: new Date().toISOString()
+            });
+            closeWsMembersModal();
+            await loadWorkspacesRegistry();
+            renderUsersTable();
+        } catch (e) {
+            alert('Failed to update workspace access: ' + e.message);
         }
     }
 
@@ -256,44 +349,46 @@
         try {
             const snapshot = await db.collection("users").get();
             allUsersCache = [];
-            let html = '<table><thead><tr><th>Email / Phone</th><th>Status</th><th>Role</th><th>Assigned Workspaces</th><th>Joined</th><th>Actions</th></tr></thead><tbody>';
-            
-            if (snapshot.empty) {
-                html += '<tr><td colspan="6" style="text-align:center; padding: 30px; color: var(--muted);"><strong>No users found.</strong><br><br>New users will only appear here <em>after</em> they try logging into the Form Builder for the first time.</td></tr>';
-            } else {
-                snapshot.forEach(doc => {
-                    const data = doc.data();
-                    allUsersCache.push({ id: doc.id, ...data });
-                    let statusClass = 'status-pending';
-                    if(data.status === 'approved') statusClass = 'status-approved';
-                    if(data.status === 'revoked') statusClass = 'status-revoked';
-                    
-                    const currentRole = data.role || 'coordinator';
-                    const assigned = allWorkspaces.filter(w => Array.isArray(w.allowedUids) && w.allowedUids.includes(doc.id));
-                    const wsBadges = currentRole === 'superadmin'
-                        ? '<span class="ws-pill">All Workspaces (Superadmin)</span>'
-                        : (assigned.length ? assigned.map(w => `<span class="ws-pill">${esc(w.name || w.id)}</span>`).join('') : '<span style="color:var(--muted); font-size:0.8rem;">None assigned</span>');
-                    
-                    html += `<tr>
-                        <td>${esc(data.email || data.phone || 'N/A')}</td>
-                        <td><span class="status-badge ${statusClass}">${(data.status || 'pending').toUpperCase()}</span></td>
-                        <td style="text-transform: capitalize;">${esc(currentRole)}</td>
-                        <td>${wsBadges}</td>
-                        <td>${data.createdAt && data.createdAt.toDate ? data.createdAt.toDate().toLocaleString() : 'N/A'}</td>
-                        <td style="display:flex; gap:6px; flex-wrap:wrap;">
-                            <button class="btn btn-outline" style="padding:4px 8px; font-size:0.8rem;" onclick="openWsAccessModal('${doc.id}')">🔑 Workspaces</button>
-                            ${data.status !== 'approved' ? `<button class="btn" style="padding:4px 8px; font-size:0.8rem;" onclick="updateStatus('${doc.id}', 'approved')">Approve</button>` : ''}
-                            ${data.status === 'approved' ? `<button class="btn btn-danger" style="padding:4px 8px; font-size:0.8rem;" onclick="updateStatus('${doc.id}', 'revoked')">Revoke</button>` : ''}
-                            ${currentRole === 'coordinator' ? `<button class="btn btn-outline" style="padding:4px 8px; font-size:0.8rem;" onclick="updateRole('${doc.id}', 'superadmin')">Make Superadmin</button>` : `<button class="btn btn-outline" style="padding:4px 8px; font-size:0.8rem;" onclick="updateRole('${doc.id}', 'coordinator')">Remove Superadmin</button>`}
-                        </td>
-                    </tr>`;
-                });
-            }
-            html += '</tbody></table>';
-            document.getElementById('tableContainer').innerHTML = html;
+            snapshot.forEach(doc => allUsersCache.push({ id: doc.id, ...doc.data() }));
+            renderUsersTable();
         } catch (e) {
             document.getElementById('tableContainer').innerHTML = `<span style="color:red">Error loading users: ${e.message}</span>`;
         }
+    }
+
+    function renderUsersTable() {
+        let html = '<table><thead><tr><th>Email / Phone</th><th>Status</th><th>Role</th><th>Assigned Workspaces</th><th>Joined</th><th>Actions</th></tr></thead><tbody>';
+        if (allUsersCache.length === 0) {
+            html += '<tr><td colspan="6" style="text-align:center; padding: 30px; color: var(--muted);"><strong>No users found.</strong><br><br>New users will only appear here <em>after</em> they try logging into the Form Builder for the first time.</td></tr>';
+        } else {
+            allUsersCache.forEach(data => {
+                let statusClass = 'status-pending';
+                if(data.status === 'approved') statusClass = 'status-approved';
+                if(data.status === 'revoked') statusClass = 'status-revoked';
+                
+                const currentRole = data.role || 'coordinator';
+                const assigned = allWorkspaces.filter(w => Array.isArray(w.allowedUids) && w.allowedUids.includes(data.id));
+                const wsBadges = currentRole === 'superadmin'
+                    ? '<span class="ws-pill">All Workspaces (Superadmin)</span>'
+                    : (assigned.length ? assigned.map(w => `<span class="ws-pill">${esc(w.name || w.id)}</span>`).join('') : '<span style="color:var(--muted); font-size:0.8rem;">None assigned</span>');
+                
+                html += `<tr>
+                    <td>${esc(data.email || data.phone || 'N/A')}</td>
+                    <td><span class="status-badge ${statusClass}">${(data.status || 'pending').toUpperCase()}</span></td>
+                    <td style="text-transform: capitalize;">${esc(currentRole)}</td>
+                    <td>${wsBadges}</td>
+                    <td>${data.createdAt && data.createdAt.toDate ? data.createdAt.toDate().toLocaleString() : 'N/A'}</td>
+                    <td style="display:flex; gap:6px; flex-wrap:wrap;">
+                        <button class="btn btn-outline" style="padding:4px 8px; font-size:0.8rem;" onclick="openWsAccessModal('${data.id}')">🔑 Workspaces</button>
+                        ${data.status !== 'approved' ? `<button class="btn" style="padding:4px 8px; font-size:0.8rem;" onclick="updateStatus('${data.id}', 'approved')">Approve</button>` : ''}
+                        ${data.status === 'approved' ? `<button class="btn btn-danger" style="padding:4px 8px; font-size:0.8rem;" onclick="updateStatus('${data.id}', 'revoked')">Revoke</button>` : ''}
+                        ${currentRole === 'coordinator' ? `<button class="btn btn-outline" style="padding:4px 8px; font-size:0.8rem;" onclick="updateRole('${data.id}', 'superadmin')">Make Superadmin</button>` : `<button class="btn btn-outline" style="padding:4px 8px; font-size:0.8rem;" onclick="updateRole('${data.id}', 'coordinator')">Remove Superadmin</button>`}
+                    </td>
+                </tr>`;
+            });
+        }
+        html += '</tbody></table>';
+        document.getElementById('tableContainer').innerHTML = html;
     }
 
     function openWsAccessModal(uid) {

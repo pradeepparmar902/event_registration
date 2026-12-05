@@ -1312,7 +1312,13 @@ function createNewWorkspace() {
   const name = prompt("Enter new trainer / workspace name:");
   if (name && name.trim()) {
       const newId = 'ws_' + Date.now();
-      workspaces.push({id: newId, name: name.trim(), subWorkspaces: [{id: 'main', name: 'General'}]});
+      workspaces.push({
+        id: newId,
+        name: name.trim(),
+        ownerUid: currentUser ? currentUser.uid : null,
+        ownerEmail: currentUser ? (currentUser.email || currentUser.phoneNumber || '') : '',
+        subWorkspaces: [{id: 'main', name: 'General'}]
+      });
       activeWsId = newId;
       activeSubWsId = 'main';
       reloadActiveStoreAndUI();
@@ -1423,14 +1429,18 @@ async function syncToFirestore() {
        await window.db.collection('users').doc(currentUser.uid).set(updates, { merge: true });
        const activeWs = workspaces.find(w => w.id === activeWsId);
        if (activeWs) {
-           await window.db.collection('workspaces').doc(activeWs.id).set({
+           const wsRef = window.db.collection('workspaces').doc(activeWs.id);
+           const wsPayload = {
                id: activeWs.id,
                name: activeWs.name,
                subWorkspaces: activeWs.subWorkspaces || [{id:'main', name:'General'}],
                allowedUids: firebase.firestore.FieldValue.arrayUnion(currentUser.uid),
                stores: { [storeField]: storeJson },
                updatedAt: new Date().toISOString()
-           }, { merge: true });
+           };
+           if (activeWs.ownerUid) wsPayload.ownerUid = activeWs.ownerUid;
+           if (activeWs.ownerEmail) wsPayload.ownerEmail = activeWs.ownerEmail;
+           await wsRef.set(wsPayload, { merge: true });
        }
    } catch(e) {}
 }
