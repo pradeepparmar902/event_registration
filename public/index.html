@@ -3916,11 +3916,16 @@ function renderUserLmsPreview() {
     const mod = mods.find(m => m.id === simPrevModId);
     if (!mod) { simPrevModId = null; renderUserLmsPreview(); return; }
     const visibleRes = (mod.resources || []).filter(r => r.visible !== false && !isMasterItemHidden(r.fileId, r.url));
+    const hiddenCount = (mod.resources || []).length - visibleRes.length;
     const total = visibleRes.length;
     const done = visibleRes.filter(r => simViewedMap[r.id]).length;
     const pct = total ? Math.round((done / total) * 100) : 0;
     const isComp = total > 0 && done === total;
     const cur = visibleRes.find(r => r.id === simPrevResId) || visibleRes[0] || null;
+    const emptyMsg = hiddenCount > 0
+      ? `${hiddenCount} item(s) in this section are currently Hidden (in this section or at Master LMS). Toggle them to 👁 Visible to show them to users.`
+      : 'No visible materials in this section yet.';
+    const isMobPrev = frame.style.maxWidth === '390px';
 
     bodyContent = `
       <div style="background:#fff; border:1px solid #e2e8f0; border-radius:14px; overflow:hidden; box-shadow:0 4px 16px rgba(15,23,42,0.06);">
@@ -3937,8 +3942,8 @@ function renderUserLmsPreview() {
             <div style="height:100%; width:${pct}%; background:linear-gradient(90deg, #4f46e5, #10b981); border-radius:999px; transition:width 0.25s;"></div>
           </div>
         </div>
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr));">
-          <div style="padding:16px; background:#f8fafc; grid-column:span 2 / auto;">
+        <div style="display:grid; grid-template-columns:${isMobPrev ? '1fr' : '1fr 270px'};">
+          <div style="padding:16px; background:#f8fafc;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:6px;">
               <div>
                 <span class="badge-pill" style="margin-right:5px;">${cur ? escapeHtml((cur.type || 'link').toUpperCase()) : 'EMPTY'}</span>
@@ -3946,11 +3951,11 @@ function renderUserLmsPreview() {
               </div>
               ${cur ? `<a href="${escapeHtml(cur.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline" style="padding:4px 8px; font-size:0.74rem;">↗ Open</a>` : ''}
             </div>
-            <div style="background:#0f172a; border-radius:10px; min-height:260px; display:flex; align-items:center; justify-content:center; overflow:hidden;">
-              ${buildSimEmbedHtml(cur)}
+            <div style="background:#0f172a; border-radius:10px; min-height:260px; display:flex; align-items:center; justify-content:center; overflow:hidden; padding:12px;">
+              ${cur ? buildSimEmbedHtml(cur) : `<div style="color:#cbd5e1; text-align:center; font-size:0.84rem; max-width:340px; line-height:1.5;">${escapeHtml(emptyMsg)}</div>`}
             </div>
           </div>
-          <div style="border-left:1px solid #e2e8f0; background:#fff;">
+          <div style="${isMobPrev ? 'border-top:1px solid #e2e8f0;' : 'border-left:1px solid #e2e8f0;'} background:#fff;">
             <div style="padding:12px 14px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; background:#f8fafc;">
               <strong style="font-size:0.84rem;">Course Content</strong>
               <span class="badge-pill ${isComp ? 'green' : ''}">${isComp ? '✅ Completed' : `${done}/${total}`}</span>
@@ -3965,7 +3970,7 @@ function renderUserLmsPreview() {
                 </div>
                 <span style="width:20px; height:20px; border-radius:50%; border:2px solid ${isDone ? '#10b981' : '#cbd5e1'}; background:${isDone ? '#10b981' : 'transparent'}; color:${isDone ? '#fff' : 'transparent'}; display:inline-flex; align-items:center; justify-content:center; font-size:0.7rem; flex-shrink:0;">✓</span>
               </div>`;
-            }).join('') : '<div style="padding:14px; font-size:0.8rem; color:#64748b;">No visible items.</div>'}
+            }).join('') : `<div style="padding:14px; font-size:0.8rem; color:#64748b;">${hiddenCount > 0 ? `${hiddenCount} hidden item(s)` : 'No visible items.'}</div>`}
           </div>
         </div>
       </div>`;
