@@ -1017,6 +1017,41 @@ function initAuth() {
           ensureWorkspacesStructure();
           updateActiveStoreKeys();
           
+          // Also load shared/assigned workspaces from Firestore `workspaces` collection
+          try {
+              const wsSnap = isSuperAdmin
+                  ? await db.collection("workspaces").get()
+                  : await db.collection("workspaces").where("allowedUids", "array-contains", user.uid).get();
+              const byId = new Map(workspaces.map(w => [w.id, w]));
+              wsSnap.forEach(wDoc => {
+                  const wd = wDoc.data();
+                  const wsId = wd.id || wDoc.id;
+                  const existing = byId.get(wsId);
+                  byId.set(wsId, {
+                      id: wsId,
+                      name: wd.name || (existing && existing.name) || wsId,
+                      subWorkspaces: Array.isArray(wd.subWorkspaces) && wd.subWorkspaces.length ? wd.subWorkspaces : (existing && existing.subWorkspaces) || [{id:'main', name:'General'}],
+                      shared: true
+                  });
+                  if (wd.stores && typeof wd.stores === 'object') {
+                      Object.keys(wd.stores).forEach(sk => {
+                          const wsKey = sk.replace('store_', '');
+                          const localKey = wsKey === 'default' ? 'eventFormBuilderStore' : ('eventFormBuilderStore_' + wsKey);
+                          if (!localStorage.getItem(localKey)) {
+                              localStorage.setItem(localKey, wd.stores[sk]);
+                          }
+                      });
+                  }
+                  needsReload = true;
+              });
+              workspaces = Array.from(byId.values());
+              localStorage.setItem('form_workspaces', JSON.stringify(workspaces));
+              ensureWorkspacesStructure();
+              updateActiveStoreKeys();
+          } catch(wsErr) {
+              console.warn("Could not load shared workspaces:", wsErr);
+          }
+
           if (needsReload) {
               store = { events:{}, order:[], activeId:null };
               loadStore();
@@ -1376,14 +1411,27 @@ function saveStore(){
 
 async function syncToFirestore() {
    if (!currentUser || !window.db) return;
+   const storeField = `store_${FS_STORE_KEY}`;
+   const storeJson = JSON.stringify(store);
    const updates = {
-       [`store_${FS_STORE_KEY}`]: JSON.stringify(store),
+       [storeField]: storeJson,
        workspaces_json: JSON.stringify(workspaces),
        active_workspace_id: activeWsId,
        active_subworkspace_id: activeSubWsId
    };
    try {
        await window.db.collection('users').doc(currentUser.uid).set(updates, { merge: true });
+       const activeWs = workspaces.find(w => w.id === activeWsId);
+       if (activeWs) {
+           await window.db.collection('workspaces').doc(activeWs.id).set({
+               id: activeWs.id,
+               name: activeWs.name,
+               subWorkspaces: activeWs.subWorkspaces || [{id:'main', name:'General'}],
+               allowedUids: firebase.firestore.FieldValue.arrayUnion(currentUser.uid),
+               stores: { [storeField]: storeJson },
+               updatedAt: new Date().toISOString()
+           }, { merge: true });
+       }
    } catch(e) {}
 }
 
