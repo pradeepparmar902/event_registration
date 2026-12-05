@@ -3854,18 +3854,22 @@ function openUserLmsPreview() {
   document.getElementById('userLmsPreviewModal').classList.add('open');
 }
 
+function getSimKey(modId, resId) {
+  return `${activeWsId}__${activeSubWsId}__${modId}__${resId}`;
+}
+
 function openSimCourse(modId) {
   simPrevModId = modId;
   const mod = (subWsData.lmsModules || []).find(m => m.id === modId);
   const res = mod ? (mod.resources || []).filter(r => r.visible !== false && !isMasterItemHidden(r.fileId, r.url)) : [];
   simPrevResId = res.length ? res[0].id : null;
-  if (simPrevResId) simViewedMap[simPrevResId] = true;
+  if (simPrevResId) simViewedMap[getSimKey(modId, simPrevResId)] = true;
   renderUserLmsPreview();
 }
 
 function selectSimLesson(resId) {
   simPrevResId = resId;
-  if (resId) simViewedMap[resId] = true;
+  if (simPrevModId && resId) simViewedMap[getSimKey(simPrevModId, resId)] = true;
   renderUserLmsPreview();
 }
 
@@ -3918,7 +3922,7 @@ function renderUserLmsPreview() {
     const visibleRes = (mod.resources || []).filter(r => r.visible !== false && !isMasterItemHidden(r.fileId, r.url));
     const hiddenCount = (mod.resources || []).length - visibleRes.length;
     const total = visibleRes.length;
-    const done = visibleRes.filter(r => simViewedMap[r.id]).length;
+    const done = visibleRes.filter(r => simViewedMap[getSimKey(mod.id, r.id)]).length;
     const pct = total ? Math.round((done / total) * 100) : 0;
     const isComp = total > 0 && done === total;
     const cur = visibleRes.find(r => r.id === simPrevResId) || visibleRes[0] || null;
@@ -3962,7 +3966,7 @@ function renderUserLmsPreview() {
             </div>
             ${visibleRes.length ? visibleRes.map((r, i) => {
               const isAct = cur && cur.id === r.id;
-              const isDone = !!simViewedMap[r.id];
+              const isDone = !!simViewedMap[getSimKey(mod.id, r.id)];
               return `<div onclick="selectSimLesson('${escapeHtml(r.id)}')" style="padding:10px 12px; border-bottom:1px solid #f1f5f9; border-left:3px solid ${isAct ? 'var(--emerald)' : 'transparent'}; background:${isAct ? '#eef2ff' : '#fff'}; display:flex; justify-content:space-between; align-items:center; gap:8px; cursor:pointer;">
                 <div style="min-width:0;">
                   <div style="font-size:0.82rem; font-weight:${isAct ? '700' : '500'};">${i + 1}. ${escapeHtml(r.title)}</div>
@@ -3985,7 +3989,7 @@ function renderUserLmsPreview() {
 
       const visibleRes = (m.resources || []).filter(r => r.visible !== false && !isMasterItemHidden(r.fileId, r.url));
       const total = visibleRes.length;
-      const done = visibleRes.filter(r => simViewedMap[r.id]).length;
+      const done = visibleRes.filter(r => simViewedMap[getSimKey(m.id, r.id)]).length;
       const pct = total ? Math.round((done / total) * 100) : 0;
       const isComp = total > 0 && done === total;
 

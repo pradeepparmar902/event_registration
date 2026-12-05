@@ -329,16 +329,29 @@
       return `lms_progress_${slug}_${currentReg ? currentReg.id : 'anon'}`;
     }
 
-    function loadProgress() {
-      try {
-        viewedMap = JSON.parse(localStorage.getItem(getProgressKey()) || '{}') || {};
-      } catch (e) { viewedMap = {}; }
+    function getLessonKey(modId, resId) {
+      return `${modId}__${resId}`;
     }
 
-    function markResourceViewed(resId) {
-      if (!resId) return;
-      viewedMap[resId] = true;
+    function loadProgress() {
+      let local = {};
+      try {
+        local = JSON.parse(localStorage.getItem(getProgressKey()) || '{}') || {};
+      } catch (e) { local = {}; }
+      const remote = (currentReg && currentReg.lms_progress && typeof currentReg.lms_progress === 'object') ? currentReg.lms_progress : {};
+      viewedMap = { ...remote, ...local };
+    }
+
+    function markResourceViewed(modId, resId) {
+      if (!modId || !resId) return;
+      const k = getLessonKey(modId, resId);
+      viewedMap[k] = true;
       try { localStorage.setItem(getProgressKey(), JSON.stringify(viewedMap)); } catch (e) {}
+      if (currentReg && currentReg.id) {
+        db.collection('registrations').doc(currentReg.id).set({
+          lms_progress: viewedMap
+        }, { merge: true }).catch(() => {});
+      }
     }
 
     async function init() {
@@ -461,7 +474,7 @@
         const unlocked = canAccessModule(m);
         const resources = (m.resources || []).filter(r => r.visible !== false);
         const total = resources.length;
-        const done = resources.filter(r => viewedMap[r.id]).length;
+        const done = resources.filter(r => viewedMap[getLessonKey(m.id, r.id)]).length;
         const pct = total ? Math.round((done / total) * 100) : 0;
         const isCompleted = total > 0 && done === total;
 
@@ -496,7 +509,7 @@
       const mod = mods.find(m => m.id === modId);
       const resources = mod ? (mod.resources || []).filter(r => r.visible !== false) : [];
       activeResId = resources.length ? resources[0].id : null;
-      if (activeResId) markResourceViewed(activeResId);
+      if (activeResId) markResourceViewed(modId, activeResId);
       renderCoursePlayer();
     }
 
@@ -508,7 +521,7 @@
 
     function selectLesson(resId) {
       activeResId = resId;
-      markResourceViewed(resId);
+      if (activeModId && resId) markResourceViewed(activeModId, resId);
       renderCoursePlayer();
     }
 
@@ -545,7 +558,7 @@
 
       const resources = (mod.resources || []).filter(r => r.visible !== false);
       const total = resources.length;
-      const done = resources.filter(r => viewedMap[r.id]).length;
+      const done = resources.filter(r => viewedMap[getLessonKey(mod.id, r.id)]).length;
       const pct = total ? Math.round((done / total) * 100) : 0;
       const isCompleted = total > 0 && done === total;
       const cur = resources.find(r => r.id === activeResId) || resources[0] || null;
@@ -585,7 +598,7 @@
               </div>
               ${resources.length ? resources.map((r, i) => {
                 const isAct = cur && cur.id === r.id;
-                const isDone = !!viewedMap[r.id];
+                const isDone = !!viewedMap[getLessonKey(mod.id, r.id)];
                 return `<div class="lesson-row ${isAct ? 'active' : ''}" onclick="selectLesson('${esc(r.id)}')">
                   <div style="min-width:0;">
                     <div style="font-size:0.84rem; font-weight:${isAct ? '700' : '500'}; color:var(--ink);">${i + 1}. ${esc(r.title)}</div>
