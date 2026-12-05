@@ -14,11 +14,14 @@
             --emerald: #4f46e5;
             --emerald-hover: #4338ca;
             --line: #e2e8f0;
+            --page-bg: linear-gradient(135deg, #eef2ff 0%, #f0f9ff 52%, #ecfdf5 100%);
+            --header-grad: linear-gradient(90deg, #1e1b4b 0%, #312e81 55%, #1d4ed8 100%);
+            --btn-grad: linear-gradient(135deg, #4f46e5 0%, #2563eb 100%);
         }
         * { box-sizing: border-box; }
         body {
             font-family: 'Inter', sans-serif;
-            background: linear-gradient(135deg, #eef2ff 0%, #f0f9ff 52%, #ecfdf5 100%);
+            background: var(--page-bg);
             background-attachment: fixed;
             min-height: 100vh;
             color: var(--text);
@@ -32,7 +35,7 @@
             flex-wrap: wrap;
             gap: 12px;
             margin-bottom: 16px;
-            background: linear-gradient(90deg, #1e1b4b 0%, #312e81 55%, #1d4ed8 100%);
+            background: var(--header-grad);
             color: #ffffff;
             padding: 16px 20px;
             border-radius: 14px;
@@ -42,10 +45,10 @@
         .header #eventMeta { color: rgba(224,231,255,0.85) !important; }
         .header .btn-ghost { background: rgba(255,255,255,0.14); color: #ffffff; border-color: rgba(255,255,255,0.25); }
         .header .btn-ghost:hover { background: rgba(255,255,255,0.24); color: #ffffff; }
-        .header .btn-outline { background: rgba(255,255,255,0.95); color: #312e81; border-color: transparent; font-weight: 600; }
+        .header .btn-outline { background: rgba(255,255,255,0.95); color: var(--emerald); border-color: transparent; font-weight: 600; }
         .header-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
         .btn {
-            background: linear-gradient(135deg, #4f46e5 0%, #2563eb 100%);
+            background: var(--btn-grad);
             color: white;
             border: none;
             padding: 8px 14px;
@@ -1485,6 +1488,24 @@
 
     // Check WhatsApp connector status on page load
     checkWaStatus();
+
+    // Sync trainer UI style from Builder
+    (function applyStoredTheme() {
+        const themes = {
+            indigo:  { em:'#4f46e5', hov:'#4338ca', hGrad:'linear-gradient(90deg, #1e1b4b 0%, #312e81 55%, #1d4ed8 100%)', bGrad:'linear-gradient(135deg, #4f46e5 0%, #2563eb 100%)', pBg:'linear-gradient(135deg, #eef2ff 0%, #f0f9ff 52%, #ecfdf5 100%)' },
+            emerald: { em:'#059669', hov:'#047857', hGrad:'linear-gradient(90deg, #064e3b 0%, #047857 55%, #0d9488 100%)', bGrad:'linear-gradient(135deg, #10b981 0%, #059669 100%)', pBg:'linear-gradient(135deg, #ecfdf5 0%, #f0fdfa 52%, #f8fafc 100%)' },
+            sunset:  { em:'#e11d48', hov:'#be123c', hGrad:'linear-gradient(90deg, #881337 0%, #be123c 55%, #ea580c 100%)', bGrad:'linear-gradient(135deg, #f43f5e 0%, #ea580c 100%)', pBg:'linear-gradient(135deg, #fff1f2 0%, #fff7ed 52%, #fefce8 100%)' },
+            violet:  { em:'#7c3aed', hov:'#6d28d9', hGrad:'linear-gradient(90deg, #3b0764 0%, #6d28d9 55%, #a21caf 100%)', bGrad:'linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%)', pBg:'linear-gradient(135deg, #f5f3ff 0%, #faf5ff 52%, #fdf2f8 100%)' },
+            ocean:   { em:'#0284c7', hov:'#0369a1', hGrad:'linear-gradient(90deg, #0c4a6e 0%, #0369a1 55%, #0891b2 100%)', bGrad:'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)', pBg:'linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 52%, #f8fafc 100%)' }
+        };
+        const t = themes[localStorage.getItem('trainer_ui_theme') || 'indigo'] || themes.indigo;
+        const r = document.documentElement.style;
+        r.setProperty('--emerald', t.em);
+        r.setProperty('--emerald-hover', t.hov);
+        r.setProperty('--header-grad', t.hGrad);
+        r.setProperty('--btn-grad', t.bGrad);
+        r.setProperty('--page-bg', t.pBg);
+    })();
 
     function escH(s) {
         if (!s) return '';

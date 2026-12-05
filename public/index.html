@@ -22,6 +22,9 @@
     --shadow-md: 0 4px 16px rgba(15,23,42,0.06), 0 1px 3px rgba(15,23,42,0.04);
     --grad-primary: linear-gradient(135deg, #4f46e5 0%, #2563eb 100%);
     --grad-success: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    --topbar-grad: linear-gradient(90deg, #1e1b4b 0%, #312e81 55%, #1d4ed8 100%);
+    --page-bg: linear-gradient(135deg, #eef2ff 0%, #f0f9ff 52%, #ecfdf5 100%);
+    --preview-bg: linear-gradient(180deg, rgba(238,242,255,0.65) 0%, rgba(236,253,245,0.55) 100%);
     box-sizing:border-box;
     padding-top:env(safe-area-inset-top,0px);
     padding-bottom:env(safe-area-inset-bottom,0px);
@@ -40,7 +43,7 @@
   html,body{height:100%;margin:0}
   html{scroll-padding-top:env(safe-area-inset-top,0px)}
   body{
-    background: linear-gradient(135deg, #eef2ff 0%, #f0f9ff 52%, #ecfdf5 100%);
+    background: var(--page-bg);
     background-attachment: fixed;
     color:var(--ink);
     font-family:'Inter', -apple-system, sans-serif;
@@ -214,7 +217,7 @@
   .topbar {
     justify-content: space-between;
     align-items: center;
-    background: linear-gradient(90deg, #1e1b4b 0%, #312e81 55%, #1d4ed8 100%);
+    background: var(--topbar-grad);
     color: #ffffff;
     border-bottom: 1px solid rgba(255,255,255,0.12);
     padding: 13px 24px calc(13px + env(safe-area-inset-top,0px));
@@ -346,7 +349,7 @@
 
   .wrap { max-width: none; margin: 0; }
   .pane.left { background: rgba(255, 255, 255, 0.92); }
-  .pane.right { background: linear-gradient(180deg, rgba(238,242,255,0.65) 0%, rgba(236,253,245,0.55) 100%); }
+  .pane.right { background: var(--preview-bg); }
   @media (max-width: 1080px) {
     .app-shell { grid-template-columns: 1fr; }
     .ws-sidebar {
@@ -450,6 +453,13 @@
     <span>Trainer &amp; Event Studio</span>
   </div>
   <div class="topbar-right" id="topbarActions">
+    <select id="uiThemeSelect" onchange="applyUiTheme(this.value, true)" title="Choose App Style" style="width:auto; padding:5px 10px; border-radius:999px; font-size:0.78rem; font-weight:600; background:rgba(255,255,255,0.16); color:#fff; border:1px solid rgba(255,255,255,0.28); cursor:pointer;">
+      <option value="indigo" style="color:#0f172a;">🎨 Indigo Mint</option>
+      <option value="emerald" style="color:#0f172a;">🌿 Emerald Forest</option>
+      <option value="sunset" style="color:#0f172a;">🌅 Sunset Coral</option>
+      <option value="violet" style="color:#0f172a;">👑 Royal Violet</option>
+      <option value="ocean" style="color:#0f172a;">🌊 Ocean Slate</option>
+    </select>
     <span class="ws-crumb" id="wsBreadcrumb">My Workspace / General</span>
   </div>
 </div>
@@ -929,6 +939,9 @@ function initAuth() {
               activeSubWsId = userData.active_subworkspace_id;
               localStorage.setItem('active_subworkspace_id', activeSubWsId);
               needsReload = true;
+          }
+          if (userData.ui_theme) {
+              applyUiTheme(userData.ui_theme, false);
           }
           ensureWorkspacesStructure();
           updateActiveStoreKeys();
@@ -2448,6 +2461,73 @@ function deleteSubWsNote(kind, id) {
 }
 
 loadSubWsData();
+
+/* ── Trainer UI Style / Theme Selector ── */
+const UI_THEMES = {
+  indigo: {
+    emerald: '#4f46e5', emeraldD: '#4338ca', accent2: '#0ea5e9',
+    gradPrimary: 'linear-gradient(135deg, #4f46e5 0%, #2563eb 100%)',
+    topbarGrad: 'linear-gradient(90deg, #1e1b4b 0%, #312e81 55%, #1d4ed8 100%)',
+    pageBg: 'linear-gradient(135deg, #eef2ff 0%, #f0f9ff 52%, #ecfdf5 100%)',
+    previewBg: 'linear-gradient(180deg, rgba(238,242,255,0.65) 0%, rgba(236,253,245,0.55) 100%)'
+  },
+  emerald: {
+    emerald: '#059669', emeraldD: '#047857', accent2: '#14b8a6',
+    gradPrimary: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+    topbarGrad: 'linear-gradient(90deg, #064e3b 0%, #047857 55%, #0d9488 100%)',
+    pageBg: 'linear-gradient(135deg, #ecfdf5 0%, #f0fdfa 52%, #f8fafc 100%)',
+    previewBg: 'linear-gradient(180deg, rgba(236,253,245,0.7) 0%, rgba(240,253,250,0.6) 100%)'
+  },
+  sunset: {
+    emerald: '#e11d48', emeraldD: '#be123c', accent2: '#f97316',
+    gradPrimary: 'linear-gradient(135deg, #f43f5e 0%, #ea580c 100%)',
+    topbarGrad: 'linear-gradient(90deg, #881337 0%, #be123c 55%, #ea580c 100%)',
+    pageBg: 'linear-gradient(135deg, #fff1f2 0%, #fff7ed 52%, #fefce8 100%)',
+    previewBg: 'linear-gradient(180deg, rgba(255,241,242,0.7) 0%, rgba(255,247,237,0.6) 100%)'
+  },
+  violet: {
+    emerald: '#7c3aed', emeraldD: '#6d28d9', accent2: '#ec4899',
+    gradPrimary: 'linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%)',
+    topbarGrad: 'linear-gradient(90deg, #3b0764 0%, #6d28d9 55%, #a21caf 100%)',
+    pageBg: 'linear-gradient(135deg, #f5f3ff 0%, #faf5ff 52%, #fdf2f8 100%)',
+    previewBg: 'linear-gradient(180deg, rgba(245,243,255,0.7) 0%, rgba(253,242,248,0.6) 100%)'
+  },
+  ocean: {
+    emerald: '#0284c7', emeraldD: '#0369a1', accent2: '#06b6d4',
+    gradPrimary: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)',
+    topbarGrad: 'linear-gradient(90deg, #0c4a6e 0%, #0369a1 55%, #0891b2 100%)',
+    pageBg: 'linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 52%, #f8fafc 100%)',
+    previewBg: 'linear-gradient(180deg, rgba(240,249,255,0.7) 0%, rgba(224,242,254,0.6) 100%)'
+  }
+};
+
+function applyUiTheme(themeKey, persist) {
+  const t = UI_THEMES[themeKey] || UI_THEMES.indigo;
+  const key = UI_THEMES[themeKey] ? themeKey : 'indigo';
+  const r = document.documentElement.style;
+  r.setProperty('--emerald', t.emerald);
+  r.setProperty('--emerald-d', t.emeraldD);
+  r.setProperty('--accent-2', t.accent2);
+  r.setProperty('--grad-primary', t.gradPrimary);
+  r.setProperty('--topbar-grad', t.topbarGrad);
+  r.setProperty('--page-bg', t.pageBg);
+  r.setProperty('--preview-bg', t.previewBg);
+
+  const sel = document.getElementById('uiThemeSelect');
+  if (sel) sel.value = key;
+  localStorage.setItem('trainer_ui_theme', key);
+
+  if (persist) {
+    if (currentUser && window.db) {
+      window.db.collection('users').doc(currentUser.uid).update({ ui_theme: key }).catch(() => {});
+    }
+    showToast('Style updated!');
+    // Reload embedded dashboard iframe if open so it picks up the new theme
+    if (activeModuleTab === 'registrations') refreshRegistrationsTab();
+  }
+}
+
+applyUiTheme(localStorage.getItem('trainer_ui_theme') || 'indigo', false);
 </script>
 </body>
 </html>
