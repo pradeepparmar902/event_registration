@@ -375,6 +375,13 @@
       if (saved) {
         try {
           currentReg = JSON.parse(saved);
+          if (currentReg && currentReg.id) {
+            const freshSnap = await db.collection('registrations').doc(currentReg.id).get();
+            if (freshSnap.exists) {
+              currentReg = { id: freshSnap.id, ...freshSnap.data() };
+              localStorage.setItem('portal_reg_' + slug, JSON.stringify(currentReg));
+            }
+          }
           loadProgress();
           renderPortal();
           return;
