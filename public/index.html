@@ -460,6 +460,29 @@
     border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px;
     margin-bottom: 8px; background: var(--paper); font-size: 0.86rem;
   }
+  .ws-modal-backdrop {
+    display: none; position: fixed; inset: 0;
+    background: rgba(15, 23, 42, 0.52); backdrop-filter: blur(4px);
+    z-index: 9999; align-items: center; justify-content: center; padding: 16px;
+  }
+  .ws-modal-backdrop.open { display: flex; }
+  .ws-modal {
+    background: var(--card); border: 1px solid var(--line);
+    border-top: 4px solid var(--emerald); border-radius: 14px;
+    max-width: 460px; width: 100%; box-shadow: 0 24px 48px rgba(15,23,42,0.22);
+    overflow: hidden;
+  }
+  .ws-modal-head {
+    padding: 16px 20px; border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .ws-modal-head h3 { margin: 0; font-size: 1.05rem; }
+  .ws-modal-body { padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; }
+  .ws-modal-foot {
+    padding: 12px 20px; border-top: 1px solid var(--line);
+    background: var(--paper); display: flex; justify-content: flex-end; gap: 8px;
+  }
+  .ws-item.is-hidden { opacity: 0.58; border-style: dashed; border-color: var(--line); }
 </style>
 </head>
 <body>
@@ -487,7 +510,10 @@
     <div>
       <div class="ws-block-head">
         <span class="ws-block-title">Workspaces <span id="wsCountBadge" style="opacity:0.7;"></span></span>
-        <button type="button" class="ws-add-btn" onclick="createNewWorkspace()" title="Create New Workspace">+ New</button>
+        <div style="display:flex; align-items:center; gap:4px;">
+          <button type="button" id="toggleHiddenWsBtn" class="ws-icon-btn" onclick="toggleShowHiddenWorkspaces()" style="display:none; font-size:0.72rem; color:var(--emerald);" title="Show or hide hidden workspaces"></button>
+          <button type="button" class="ws-add-btn" onclick="createNewWorkspace()" title="Create New Workspace">+ New</button>
+        </div>
       </div>
       <input type="text" id="wsSearchInput" placeholder="🔍 Filter workspaces..." oninput="renderWorkspaceSelect()" style="padding:6px 10px; font-size:0.78rem; margin-bottom:8px; border-radius:7px;">
       <div class="ws-list" id="workspaceList"></div>
@@ -854,6 +880,43 @@
 </main>
 </div> <!-- End app-shell -->
 </div> <!-- End appContainer -->
+
+<!-- Workspace Settings Modal (Drive Link, Rename, Hide/Unhide) -->
+<div class="ws-modal-backdrop" id="wsSettingsModal">
+  <div class="ws-modal">
+    <div class="ws-modal-head">
+      <h3>⚙ Workspace Settings</h3>
+      <button type="button" class="ws-icon-btn" style="font-size:1.1rem;" onclick="closeWsSettingsModal()">✕</button>
+    </div>
+    <div class="ws-modal-body">
+      <div>
+        <label class="field-label">Workspace Name (Rename)</label>
+        <input type="text" id="wsSetNameInput" placeholder="e.g. Education Felicitation">
+      </div>
+      <div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <label class="field-label" style="margin:0;">Google Drive Folder Link</label>
+          <span id="wsSetDriveBadge" class="badge-pill">Not set</span>
+        </div>
+        <input type="url" id="wsSetDriveInput" placeholder="https://drive.google.com/drive/folders/..." oninput="updateWsDriveModalBadge()">
+        <div class="studio-muted" style="font-size:0.74rem; margin-top:4px;">Files &amp; images uploaded in LMS will be saved into this folder.</div>
+      </div>
+      <div style="display:flex; align-items:center; justify-content:space-between; padding:10px 12px; background:var(--paper); border:1px solid var(--line); border-radius:8px;">
+        <div>
+          <div style="font-size:0.86rem; font-weight:600;">Hide Workspace</div>
+          <div class="studio-muted" style="font-size:0.74rem;">Hide from the sidebar list (can be unhidden anytime)</div>
+        </div>
+        <label style="display:flex; align-items:center; gap:6px; cursor:pointer; font-size:0.84rem; font-weight:600;">
+          <input type="checkbox" id="wsSetHiddenChk"> Hidden
+        </label>
+      </div>
+    </div>
+    <div class="ws-modal-foot">
+      <button type="button" class="btn btn-ghost" onclick="closeWsSettingsModal()">Cancel</button>
+      <button type="button" class="btn" onclick="saveWsSettings()">💾 Save Changes</button>
+    </div>
+  </div>
+</div>
 
 <!-- Pending Modal -->
 <div id="pendingModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:var(--bg); z-index:9999; align-items:center; justify-content:center; flex-direction:column; text-align:center; padding:20px;">
@@ -1298,15 +1361,26 @@ function renderWorkspaceSelect() {
 
   if (crumb) crumb.textContent = `${activeWs.name} / ${activeSub.name}`;
   if (subTitle) subTitle.textContent = activeSub.name;
+  const hiddenCount = workspaces.filter(w => w.hidden).length;
+  const visibleCount = workspaces.length - hiddenCount;
   const countBadge = document.getElementById('wsCountBadge');
-  if (countBadge) countBadge.textContent = `(${workspaces.length})`;
+  if (countBadge) countBadge.textContent = `(${visibleCount})`;
+  const togHidden = document.getElementById('toggleHiddenWsBtn');
+  if (togHidden) {
+    if (hiddenCount > 0) {
+      togHidden.style.display = 'inline-block';
+      togHidden.textContent = showHiddenWorkspaces ? `Hide (${hiddenCount})` : `Show Hidden (${hiddenCount})`;
+    } else {
+      togHidden.style.display = 'none';
+    }
+  }
   const q = (document.getElementById('wsSearchInput')?.value || '').trim().toLowerCase();
 
   wsList.innerHTML = '';
-  workspaces.filter(ws => !q || (ws.name || '').toLowerCase().includes(q)).forEach(ws => {
+  workspaces.filter(ws => (showHiddenWorkspaces || !ws.hidden || ws.id === activeWsId) && (!q || (ws.name || '').toLowerCase().includes(q))).forEach(ws => {
     const isAct = ws.id === activeWsId;
     const item = document.createElement('div');
-    item.className = 'ws-item' + (isAct ? ' active' : '');
+    item.className = 'ws-item' + (isAct ? ' active' : '') + (ws.hidden ? ' is-hidden' : '');
     item.onclick = () => switchWorkspace(ws.id);
 
     const initials = (ws.name || 'W').trim().slice(0, 2).toUpperCase();
@@ -1314,11 +1388,11 @@ function renderWorkspaceSelect() {
     item.innerHTML = `
       <div class="ws-item-main">
         <span class="ws-avatar">${escapeHtml(initials)}</span>
-        <span class="ws-name" title="${escapeHtml(ws.name)}">${escapeHtml(ws.name)}</span>
+        <span class="ws-name" title="${escapeHtml(ws.name)}">${escapeHtml(ws.name)}${ws.hidden ? ' <span style="font-size:0.7rem;color:var(--muted);">(Hidden)</span>' : ''}</span>
       </div>
       <div class="ws-item-actions">
-        <button type="button" class="ws-icon-btn" title="${hasDrive ? 'Google Drive Linked — Click to update' : 'Set Google Drive Folder Link'}" style="${hasDrive ? 'color:#16a34a;' : ''}" onclick="event.stopPropagation(); setWorkspaceDriveFolder('${escapeHtml(ws.id)}')">📁</button>
-        <button type="button" class="ws-icon-btn" title="Rename Workspace" onclick="event.stopPropagation(); renameWorkspace('${escapeHtml(ws.id)}')">✏</button>
+        <button type="button" class="ws-icon-btn" title="${hasDrive ? 'Workspace Settings (Drive Linked)' : 'Workspace Settings (Drive Link, Rename, Hide)'}" style="${hasDrive ? 'color:#16a34a;' : ''}" onclick="event.stopPropagation(); openWsSettingsModal('${escapeHtml(ws.id)}')">📁</button>
+        <button type="button" class="ws-icon-btn" title="Rename Workspace" onclick="event.stopPropagation(); openWsSettingsModal('${escapeHtml(ws.id)}')">✏</button>
       </div>
     `;
     wsList.appendChild(item);
@@ -1372,28 +1446,85 @@ function createNewWorkspace() {
   }
 }
 
-function setWorkspaceDriveFolder(targetId) {
+let showHiddenWorkspaces = false;
+let editingWsSettingsId = null;
+
+function toggleShowHiddenWorkspaces() {
+  showHiddenWorkspaces = !showHiddenWorkspaces;
+  renderWorkspaceSelect();
+}
+
+function openWsSettingsModal(targetId) {
   const id = targetId || activeWsId;
   const ws = workspaces.find(w => w.id === id);
   if (!ws) return;
-  const raw = prompt(`Google Drive Folder Link for "${ws.name}":`, ws.driveFolderUrl || '');
-  if (raw === null) return;
-  ws.driveFolderUrl = raw.trim();
-  ws.driveFolderId = extractDriveFolderId(ws.driveFolderUrl);
+  editingWsSettingsId = id;
+  document.getElementById('wsSetNameInput').value = ws.name || '';
+  document.getElementById('wsSetDriveInput').value = ws.driveFolderUrl || '';
+  document.getElementById('wsSetHiddenChk').checked = !!ws.hidden;
+  updateWsDriveModalBadge();
+  document.getElementById('wsSettingsModal').classList.add('open');
+}
+
+function updateWsDriveModalBadge() {
+  const val = (document.getElementById('wsSetDriveInput')?.value || '').trim();
+  const fid = extractDriveFolderId(val);
+  const badge = document.getElementById('wsSetDriveBadge');
+  if (!badge) return;
+  if (fid) {
+    badge.className = 'badge-pill green';
+    badge.textContent = '✅ Folder ID Ready';
+  } else if (val) {
+    badge.className = 'badge-pill';
+    badge.textContent = 'Invalid Folder Link';
+  } else {
+    badge.className = 'badge-pill';
+    badge.textContent = 'Not set';
+  }
+}
+
+function closeWsSettingsModal() {
+  document.getElementById('wsSettingsModal').classList.remove('open');
+  editingWsSettingsId = null;
+}
+
+function saveWsSettings() {
+  if (!editingWsSettingsId) return;
+  const ws = workspaces.find(w => w.id === editingWsSettingsId);
+  if (!ws) return;
+  const newName = (document.getElementById('wsSetNameInput').value || '').trim();
+  if (!newName) { alert('Workspace name cannot be empty.'); return; }
+  const driveUrl = (document.getElementById('wsSetDriveInput').value || '').trim();
+  const isHidden = document.getElementById('wsSetHiddenChk').checked;
+
+  ws.name = newName;
+  ws.driveFolderUrl = driveUrl;
+  ws.driveFolderId = extractDriveFolderId(driveUrl);
+  ws.hidden = isHidden;
+
+  // If active workspace was just hidden, switch to first visible workspace if available
+  if (isHidden && ws.id === activeWsId) {
+    const firstVis = workspaces.find(w => !w.hidden);
+    if (firstVis) {
+      activeWsId = firstVis.id;
+      activeSubWsId = (firstVis.subWorkspaces && firstVis.subWorkspaces[0]) ? firstVis.subWorkspaces[0].id : 'main';
+    }
+  }
+
   localStorage.setItem('form_workspaces', JSON.stringify(workspaces));
-  renderWorkspaceSelect();
-  renderLmsStorageUI();
+  closeWsSettingsModal();
+  reloadActiveStoreAndUI();
   if (currentUser && window.db) {
-    window.db.collection('users').doc(currentUser.uid).set({ workspaces_json: JSON.stringify(workspaces) }, { merge: true }).catch(() => {});
     window.db.collection('workspaces').doc(ws.id).set({
       id: ws.id,
       name: ws.name,
       driveFolderUrl: ws.driveFolderUrl,
       driveFolderId: ws.driveFolderId,
+      hidden: !!ws.hidden,
       updatedAt: new Date().toISOString()
     }, { merge: true }).catch(() => {});
   }
-  showToast(ws.driveFolderId ? 'Google Drive folder linked!' : 'Drive link updated');
+  showToast('Workspace settings saved!');
 }
 
 function renameWorkspace(targetId) {
