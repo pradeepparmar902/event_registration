@@ -1015,6 +1015,7 @@
           <button type="button" class="ws-icon-btn" id="lmsPrevDeskBtn" onclick="setLmsPrevWidth('desktop')" style="padding:4px 8px; font-weight:600; background:var(--emerald); color:#fff;">🖥 Desktop</button>
           <button type="button" class="ws-icon-btn" id="lmsPrevMobBtn" onclick="setLmsPrevWidth('mobile')" style="padding:4px 8px; font-weight:600;">📱 Mobile</button>
         </div>
+        <button type="button" class="ws-icon-btn" onclick="resetSimProgress()" title="Reset Preview Progress" style="font-size:0.76rem; padding:4px 8px; border:1px solid var(--line);">↺ Reset</button>
       </div>
       <button type="button" class="ws-icon-btn" style="font-size:1.1rem;" onclick="document.getElementById('userLmsPreviewModal').classList.remove('open')">✕</button>
     </div>
@@ -3801,6 +3802,17 @@ function saveLmsAddLink() {
 let simPrevModId = null;
 let simPrevResId = null;
 let simViewedMap = {};
+try { simViewedMap = JSON.parse(localStorage.getItem('lms_preview_progress') || '{}') || {}; } catch (e) { simViewedMap = {}; }
+
+function saveSimProgress() {
+  try { localStorage.setItem('lms_preview_progress', JSON.stringify(simViewedMap)); } catch (e) {}
+}
+
+function resetSimProgress() {
+  simViewedMap = {};
+  saveSimProgress();
+  renderUserLmsPreview();
+}
 
 function setLmsPrevWidth(mode) {
   const frame = document.getElementById('userLmsPreviewFrame');
@@ -3834,7 +3846,6 @@ function copyPortalLink() {
 function openUserLmsPreview() {
   simPrevModId = null;
   simPrevResId = null;
-  simViewedMap = {};
   saveSubWsData(); // Ensure latest visible modules & notices sync to event
   renderUserLmsPreview();
   const url = getLivePortalUrl();
@@ -3863,13 +3874,13 @@ function openSimCourse(modId) {
   const mod = (subWsData.lmsModules || []).find(m => m.id === modId);
   const res = mod ? (mod.resources || []).filter(r => r.visible !== false && !isMasterItemHidden(r.fileId, r.url)) : [];
   simPrevResId = res.length ? res[0].id : null;
-  if (simPrevResId) simViewedMap[getSimKey(modId, simPrevResId)] = true;
+  if (simPrevResId) { simViewedMap[getSimKey(modId, simPrevResId)] = true; saveSimProgress(); }
   renderUserLmsPreview();
 }
 
 function selectSimLesson(resId) {
   simPrevResId = resId;
-  if (simPrevModId && resId) simViewedMap[getSimKey(simPrevModId, resId)] = true;
+  if (simPrevModId && resId) { simViewedMap[getSimKey(simPrevModId, resId)] = true; saveSimProgress(); }
   renderUserLmsPreview();
 }
 
