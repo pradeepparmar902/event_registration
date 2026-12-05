@@ -999,6 +999,32 @@
   </div>
 </div>
 
+<!-- Master LMS Safe Delete & Delink Modal -->
+<div class="ws-modal-backdrop" id="masterDeleteModal">
+  <div class="ws-modal" style="max-width:480px; border-top-color:#ef4444;">
+    <div class="ws-modal-head">
+      <h3>🗑 Delete Master LMS Content</h3>
+      <button type="button" class="ws-icon-btn" style="font-size:1.1rem;" onclick="closeMasterDeleteModal()">✕</button>
+    </div>
+    <div class="ws-modal-body">
+      <div id="masterDelItemTitle" style="font-weight:700; font-size:0.95rem;"></div>
+      <div id="masterDelConnectedBox" style="padding:10px 12px; border-radius:8px; background:#fef2f2; border:1px solid #fecaca; color:#991b1b; font-size:0.84rem; line-height:1.5;"></div>
+      <label id="masterDelDelinkWrap" style="display:flex; align-items:center; gap:8px; font-size:0.84rem; font-weight:600; cursor:pointer;">
+        <input type="checkbox" id="masterDelDelinkChk"> Delink this content from all connected Sub-Workspaces
+      </label>
+      <div>
+        <label class="field-label" id="masterDelPwdLabel">Enter your account password to confirm deletion:</label>
+        <input type="password" id="masterDelPwdInput" placeholder="Enter password...">
+      </div>
+      <div id="masterDelError" style="color:#dc2626; font-size:0.8rem; display:none;"></div>
+    </div>
+    <div class="ws-modal-foot">
+      <button type="button" class="btn btn-ghost" onclick="closeMasterDeleteModal()">Cancel</button>
+      <button type="button" class="btn" id="masterDelConfirmBtn" style="background:#ef4444;" onclick="confirmMasterDelinkAndDelete()">🔓 Delink &amp; Delete</button>
+    </div>
+  </div>
+</div>
+
 <!-- LMS Preview Modal -->
 <div class="ws-modal-backdrop" id="lmsPreviewModal">
   <div class="ws-modal" style="max-width:720px;">
@@ -2574,7 +2600,7 @@ async function saveSubWsData() {
           access: m.access || 'All Registered',
           allowedSubWsIds: m.allowedSubWsIds || [],
           allowedUserIds: m.allowedUserIds || [],
-          resources: (m.resources || []).filter(r => r.visible !== false)
+          resources: (m.resources || []).filter(r => r.visible !== false && !isMasterItemHidden(r.fileId, r.url))
         }));
         await window.db.collection('events').doc(ev.slug).set({
           lmsModules: publicLms,
@@ -3126,7 +3152,7 @@ function renderMasterLms() {
       </label>
     `).join('');
 
-    return `<div class="lms-res-row" style="flex-wrap:wrap; gap:10px;">
+    return `<div class="lms-res-row" style="flex-wrap:wrap; gap:10px; ${item.hidden ? 'opacity:0.6;' : ''}">
       <div style="display:flex; align-items:center; gap:10px; min-width:200px; flex:1;">
         ${item.type === 'image' && thumb ? `<img src="${escapeHtml(thumb)}" onclick="previewLmsItem('${escapeHtml(item.url)}','${escapeHtml(item.title)}','image')" style="width:38px; height:38px; object-fit:cover; border-radius:6px; border:1px solid var(--line); cursor:pointer;">` : ''}
         <div style="min-width:0;">
@@ -3137,10 +3163,34 @@ function renderMasterLms() {
       <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
         <span class="studio-muted" style="font-size:0.74rem;">Access:</span>
         ${subChecks}
-        <button type="button" class="ws-icon-btn" title="Remove from Master LMS" onclick="deleteMasterLmsItem('${escapeHtml(item.id)}')">🗑</button>
+        <button type="button" class="btn ${item.hidden ? 'btn-ghost' : ''}" style="padding:4px 9px; font-size:0.76rem; ${item.hidden ? '' : 'background:#16a34a;'}" onclick="toggleMasterItemHidden('${escapeHtml(item.id)}')" title="Hide or unhide across all Sub-Workspaces">
+          ${item.hidden ? '🙈 Hidden' : '👁 Visible'}
+        </button>
+        <button type="button" class="ws-icon-btn" title="Delete from Master LMS" style="color:#dc2626;" onclick="deleteMasterLmsItem('${escapeHtml(item.id)}')">🗑</button>
       </div>
     </div>`;
   }).join('');
+}
+
+function isMasterItemHidden(fileId, url) {
+  const ws = workspaces.find(w => w.id === activeWsId);
+  if (!ws || !Array.isArray(ws.masterLmsItems)) return false;
+  const match = ws.masterLmsItems.find(i => (fileId && i.fileId === fileId) || (url && i.url === url));
+  return !!(match && match.hidden);
+}
+
+function toggleMasterItemHidden(itemId) {
+  const ws = workspaces.find(w => w.id === activeWsId);
+  const item = ws && (ws.masterLmsItems || []).find(i => i.id === itemId);
+  if (!item) return;
+  item.hidden = !item.hidden;
+  localStorage.setItem('form_workspaces', JSON.stringify(workspaces));
+  syncToFirestore();
+  saveSubWsData();
+  renderMasterLms();
+  renderDriveLibrary();
+  renderLmsModules();
+  showToast(item.hidden ? 'Hidden across all Sub-Workspaces' : 'Visible across assigned Sub-Workspaces');
 }
 
 function toggleMasterSubWsAccess(itemId, subWsId, checked) {
@@ -3179,15 +3229,175 @@ function addMasterLmsLink() {
   renderMasterLms();
 }
 
+let deletingMasterItemId = null;
+
+function getSubWsFsKey(wsId, subId) {
+  const ws = workspaces.find(w => w.id === wsId);
+  const isMain = ws && ws.subWorkspaces && ws.subWorkspaces[0] && ws.subWorkspaces[0].id === subId && subId === 'main';
+  if (isMain) return wsId === 'default' ? 'default' : wsId;
+  return `${wsId}__${subId}`;
+}
+
+function getConnectedSubWorkspaces(ws, item) {
+  const subs = Array.isArray(ws.subWorkspaces) ? ws.subWorkspaces : [];
+  const allowedSet = new Set(Array.isArray(item.allowedSubWsIds) ? item.allowedSubWsIds : []);
+  const connected = [];
+  subs.forEach(s => {
+    let inSection = false;
+    const swKey = getSubWsFsKey(ws.id, s.id);
+    try {
+      const raw = localStorage.getItem('subws_data_' + swKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        for (const m of (parsed.lmsModules || [])) {
+          if ((m.resources || []).some(r => (item.fileId && r.fileId === item.fileId) || (item.url && r.url === item.url))) {
+            inSection = true;
+            break;
+          }
+        }
+      }
+    } catch (e) {}
+    if (allowedSet.has(s.id) || inSection) {
+      connected.push({ id: s.id, name: s.name, inSection });
+    }
+  });
+  return connected;
+}
+
 function deleteMasterLmsItem(itemId) {
-  if (!confirm('Remove this item from Master LMS?')) return;
   const ws = workspaces.find(w => w.id === activeWsId);
-  if (!ws) return;
-  ws.masterLmsItems = (ws.masterLmsItems || []).filter(i => i.id !== itemId);
-  localStorage.setItem('form_workspaces', JSON.stringify(workspaces));
-  syncToFirestore();
-  renderMasterLms();
-  renderDriveLibrary();
+  const item = ws && (ws.masterLmsItems || []).find(i => i.id === itemId);
+  if (!item) return;
+
+  deletingMasterItemId = itemId;
+  const connected = getConnectedSubWorkspaces(ws, item);
+  document.getElementById('masterDelItemTitle').textContent = `File: ${item.title}`;
+
+  const box = document.getElementById('masterDelConnectedBox');
+  const delinkWrap = document.getElementById('masterDelDelinkWrap');
+  const delinkChk = document.getElementById('masterDelDelinkChk');
+  const confirmBtn = document.getElementById('masterDelConfirmBtn');
+
+  if (connected.length > 0) {
+    const names = connected.map(c => `<strong>${escapeHtml(c.name)}</strong>${c.inSection ? ' (linked to section)' : ''}`).join(', ');
+    box.style.background = '#fef2f2';
+    box.style.borderColor = '#fecaca';
+    box.style.color = '#991b1b';
+    box.innerHTML = `⚠ This content is currently connected to Sub-Workspace(s): ${names}.<br>To delete it, check the option below to delink it from these Sub-Workspaces.`;
+    delinkWrap.style.display = 'flex';
+    delinkChk.checked = false;
+    confirmBtn.textContent = '🔓 Delink & Delete';
+  } else {
+    box.style.background = '#f8fafc';
+    box.style.borderColor = '#e2e8f0';
+    box.style.color = '#334155';
+    box.innerHTML = `This content is not connected to any Sub-Workspace.`;
+    delinkWrap.style.display = 'none';
+    delinkChk.checked = true;
+    confirmBtn.textContent = '🗑 Delete Permanently';
+  }
+
+  const hasPasswordProvider = currentUser && (currentUser.providerData || []).some(p => p.providerId === 'password');
+  const pwdLabel = document.getElementById('masterDelPwdLabel');
+  const pwdInput = document.getElementById('masterDelPwdInput');
+  pwdInput.value = '';
+  if (hasPasswordProvider) {
+    pwdLabel.textContent = 'Enter your account password to confirm deletion:';
+    pwdInput.type = 'password';
+    pwdInput.placeholder = 'Account password...';
+  } else {
+    pwdLabel.textContent = 'Type DELETE to confirm permanent deletion:';
+    pwdInput.type = 'text';
+    pwdInput.placeholder = 'Type DELETE';
+  }
+
+  document.getElementById('masterDelError').style.display = 'none';
+  document.getElementById('masterDeleteModal').classList.add('open');
+}
+
+function closeMasterDeleteModal() {
+  document.getElementById('masterDeleteModal').classList.remove('open');
+  deletingMasterItemId = null;
+}
+
+async function confirmMasterDelinkAndDelete() {
+  const ws = workspaces.find(w => w.id === activeWsId);
+  const item = ws && (ws.masterLmsItems || []).find(i => i.id === deletingMasterItemId);
+  if (!ws || !item) return;
+
+  const errEl = document.getElementById('masterDelError');
+  const delinkChk = document.getElementById('masterDelDelinkChk');
+  const pwdVal = document.getElementById('masterDelPwdInput').value;
+  const btn = document.getElementById('masterDelConfirmBtn');
+
+  errEl.style.display = 'none';
+  if (!delinkChk.checked) {
+    errEl.textContent = 'Please check "Delink this content from all connected Sub-Workspaces" first.';
+    errEl.style.display = 'block';
+    return;
+  }
+  if (!pwdVal) {
+    errEl.textContent = 'Please enter your confirmation password.';
+    errEl.style.display = 'block';
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'Verifying...';
+  try {
+    const hasPasswordProvider = currentUser && (currentUser.providerData || []).some(p => p.providerId === 'password');
+    if (hasPasswordProvider && currentUser.email) {
+      const cred = firebase.auth.EmailAuthProvider.credential(currentUser.email, pwdVal);
+      await currentUser.reauthenticateWithCredential(cred);
+    } else if (pwdVal.trim().toUpperCase() !== 'DELETE') {
+      throw new Error('Please type DELETE to confirm.');
+    }
+
+    // Delink from every Sub-Workspace in this Workspace
+    const subs = Array.isArray(ws.subWorkspaces) ? ws.subWorkspaces : [];
+    const fsUpdates = {};
+    subs.forEach(s => {
+      const swKey = getSubWsFsKey(ws.id, s.id);
+      const lsKey = 'subws_data_' + swKey;
+      try {
+        const raw = localStorage.getItem(lsKey);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          (parsed.lmsModules || []).forEach(m => {
+            m.resources = (m.resources || []).filter(r => !((item.fileId && r.fileId === item.fileId) || (item.url && r.url === item.url)));
+          });
+          const nextJson = JSON.stringify(parsed);
+          localStorage.setItem(lsKey, nextJson);
+          fsUpdates[`subwsdata_${swKey}`] = nextJson;
+          if (s.id === activeSubWsId) {
+            subWsData.lmsModules = parsed.lmsModules;
+          }
+        }
+      } catch (e) {}
+    });
+
+    // Remove from Master LMS
+    ws.masterLmsItems = (ws.masterLmsItems || []).filter(i => i.id !== item.id);
+    localStorage.setItem('form_workspaces', JSON.stringify(workspaces));
+
+    if (currentUser && window.db && Object.keys(fsUpdates).length) {
+      await window.db.collection('users').doc(currentUser.uid).set(fsUpdates, { merge: true });
+    }
+    await syncToFirestore();
+    await saveSubWsData();
+
+    closeMasterDeleteModal();
+    renderMasterLms();
+    renderDriveLibrary();
+    renderLmsModules();
+    showToast('Content delinked and deleted from Master LMS');
+  } catch (e) {
+    errEl.textContent = e.message || 'Verification failed.';
+    errEl.style.display = 'block';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '🔓 Delink & Delete';
+  }
 }
 
 function renderDriveLibrary() {
@@ -3215,12 +3425,13 @@ function renderDriveLibrary() {
     ).join('');
     const thumb = type === 'image' ? getDriveDirectImageUrl(url) : '';
 
-    return `<div class="lms-res-row" style="flex-wrap:wrap; gap:10px;">
+    return `<div class="lms-res-row" style="flex-wrap:wrap; gap:10px; ${item.hidden ? 'opacity:0.55;' : ''}">
       <div style="display:flex; align-items:center; gap:10px; min-width:200px; flex:1;">
         ${type === 'image' && thumb ? `<img src="${escapeHtml(thumb)}" onclick="previewLmsItem('${escapeHtml(url)}','${escapeHtml(item.title)}','image')" style="width:38px; height:38px; object-fit:cover; border-radius:6px; border:1px solid var(--line); cursor:pointer;">` : ''}
         <div style="min-width:0;">
           <span class="badge-pill" style="margin-right:5px;">${escapeHtml(type.toUpperCase())}</span>
           <a href="javascript:void(0)" onclick="previewLmsItem('${escapeHtml(url)}','${escapeHtml(item.title)}','${escapeHtml(type)}')" style="font-weight:600; color:var(--ink); text-decoration:none;">${escapeHtml(item.title)}</a>
+          ${item.hidden ? '<span class="badge-pill" style="margin-left:6px; background:#fee2e2; color:#991b1b;">🙈 Hidden at Master</span>' : ''}
           <div class="studio-muted" style="font-size:0.72rem;">${loc ? `In: <strong>${escapeHtml(loc.mod.title)}</strong>` : 'Not assigned to any Day / Section yet'}</div>
         </div>
       </div>
@@ -3354,7 +3565,8 @@ function renderLmsModules() {
       ${(mod.resources && mod.resources.length) ? mod.resources.map(r => {
         const isImg = r.type === 'image' || /\.(png|jpe?g|gif|webp)(\?|$)/i.test(r.url || '');
         const thumbUrl = isImg ? getDriveDirectImageUrl(r.url) : '';
-        const isVis = r.visible !== false;
+        const masterHidden = isMasterItemHidden(r.fileId, r.url);
+        const isVis = (r.visible !== false) && !masterHidden;
         const moveOpts = subWsData.lmsModules.map(m =>
           `<option value="${escapeHtml(m.id)}" ${m.id === mod.id ? 'selected' : ''}>${escapeHtml(m.title)}</option>`
         ).join('');
@@ -3364,6 +3576,7 @@ function renderLmsModules() {
             <div style="min-width:0;">
               <span class="badge-pill" style="margin-right:6px;">${escapeHtml((r.type || 'link').toUpperCase())}</span>
               <a href="javascript:void(0)" onclick="previewLmsItem('${escapeHtml(r.url)}','${escapeHtml(r.title)}','${escapeHtml(r.type || 'link')}')" style="color:var(--emerald); font-weight:500; text-decoration:none; word-break:break-all;">${escapeHtml(r.title)}</a>
+              ${masterHidden ? '<span class="badge-pill" style="margin-left:6px; background:#fee2e2; color:#991b1b;">🙈 Hidden at Master</span>' : ''}
             </div>
           </div>
           <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
