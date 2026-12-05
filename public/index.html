@@ -335,6 +335,84 @@
     .ws-list { flex-direction: row; flex-wrap: wrap; }
     .ws-item, .subws-item { flex: 1 1 180px; }
   }
+
+  /* ── Module Tabs & Multi-Section Trainer Stage ── */
+  .main-stage {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .module-tabs {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 24px;
+    background: var(--card);
+    border-bottom: 1px solid var(--line);
+    overflow-x: auto;
+    flex-wrap: nowrap;
+  }
+  .mod-tab {
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    padding: 7px 14px;
+    border-radius: 8px;
+    font-size: 0.84rem;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.15s ease;
+  }
+  .mod-tab:hover { background: var(--line-soft); color: var(--ink); }
+  .mod-tab.active {
+    background: rgba(37,99,235,0.1);
+    border-color: rgba(37,99,235,0.25);
+    color: var(--emerald);
+    font-weight: 600;
+  }
+  .mod-panel { display: none; padding: 24px; }
+  .mod-panel.active { display: block; }
+  .mod-panel.form-panel { padding: 0; }
+  .studio-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 960px) { .studio-grid { grid-template-columns: 1fr; } }
+  .studio-card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 18px 20px;
+  }
+  .studio-card h3 { margin: 0 0 12px; font-size: 1rem; display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .studio-muted { color: var(--muted); font-size: 0.82rem; }
+  .lms-mod {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    background: var(--paper);
+  }
+  .lms-mod-head { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; }
+  .lms-res-row {
+    display:flex; align-items:center; justify-content:space-between; gap:8px;
+    padding: 7px 10px; background: var(--card); border: 1px solid var(--line-soft);
+    border-radius: 6px; margin-top: 6px; font-size: 0.84rem;
+  }
+  .badge-pill {
+    font-size: 0.72rem; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+    background: var(--line-soft); color: var(--muted);
+  }
+  .badge-pill.green { background: #dcfce7; color: #15803d; }
+  .badge-pill.blue { background: #dbeafe; color: #1d4ed8; }
+  .att-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; margin-top: 10px; }
+  .att-table th, .att-table td { padding: 9px 10px; border-bottom: 1px solid var(--line); text-align: left; }
+  .att-table th { color: var(--muted); font-weight: 600; background: var(--paper); }
+  .note-item {
+    border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px;
+    margin-bottom: 8px; background: var(--paper); font-size: 0.86rem;
+  }
 </style>
 </head>
 <body>
@@ -369,6 +447,17 @@
     </div>
   </aside>
 
+<main class="main-stage">
+  <nav class="module-tabs" aria-label="Sub-Workspace Modules">
+    <button type="button" class="mod-tab active" data-tab="form" onclick="switchModuleTab('form')">📝 Form &amp; QR</button>
+    <button type="button" class="mod-tab" data-tab="registrations" onclick="switchModuleTab('registrations')">📊 Registrations</button>
+    <button type="button" class="mod-tab" data-tab="whatsapp" onclick="switchModuleTab('whatsapp')">💬 WhatsApp CRM</button>
+    <button type="button" class="mod-tab" data-tab="lms" onclick="switchModuleTab('lms')">📚 LMS &amp; Materials</button>
+    <button type="button" class="mod-tab" data-tab="attendance" onclick="switchModuleTab('attendance')">✅ Attendance</button>
+    <button type="button" class="mod-tab" data-tab="notes" onclick="switchModuleTab('notes')">🗒 Notes &amp; Notices</button>
+  </nav>
+
+  <div class="mod-panel form-panel active" id="panel-form">
 <div class="wrap">
   <div class="pane left">
 
@@ -568,6 +657,116 @@
 
 <div class="toast" id="toast">Saved</div>
   </div> <!-- End wrap -->
+  </div> <!-- End panel-form -->
+
+  <!-- Registrations Tab -->
+  <div class="mod-panel" id="panel-registrations">
+    <div class="studio-card" style="padding:14px 18px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <div>
+          <h3 style="margin:0;">📊 Registrations — <span id="regTabEventTitle">Active Form</span></h3>
+          <div class="studio-muted">Live entries, filters, bulk delete, CSV export &amp; WhatsApp messaging for this sub-workspace's active form.</div>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn btn-ghost" onclick="refreshRegistrationsTab()">🔄 Reload</button>
+          <a id="regTabExternalLink" href="#" target="_blank" class="btn btn-outline" style="text-decoration:none; display:none;">↗ Open Full Dashboard</a>
+        </div>
+      </div>
+      <div id="regTabEmpty" style="display:none; padding:32px; text-align:center; color:var(--muted); border:1px dashed var(--line); border-radius:8px;">
+        No live form generated yet for this event. Go to <strong>📝 Form &amp; QR</strong> and click <strong>Generate form &amp; QR</strong> first.
+      </div>
+      <iframe id="regTabFrame" style="display:none; width:100%; height:72vh; border:1px solid var(--line); border-radius:8px; background:#fff;"></iframe>
+    </div>
+  </div>
+
+  <!-- WhatsApp CRM Tab -->
+  <div class="mod-panel" id="panel-whatsapp">
+    <div class="studio-grid">
+      <div class="studio-card">
+        <h3>
+          <span>💬 WhatsApp Connector</span>
+          <span class="badge-pill" id="studioWaBadge">Checking...</span>
+        </h3>
+        <div class="studio-muted" style="margin-bottom:12px;">Connect once via QR code (`whatsapp-standalone-connector` on port 5050) to send confirmations &amp; study materials directly.</div>
+        <div style="display:flex; gap:8px; margin-bottom:12px;">
+          <input type="text" id="studioWaUrl" value="http://localhost:5050" placeholder="http://localhost:5050">
+          <button type="button" class="btn btn-ghost" onclick="saveStudioWaUrl()">Save</button>
+        </div>
+        <div id="studioWaQrBox" style="text-align:center; padding:16px; border:1px dashed var(--line); border-radius:10px; background:var(--paper); margin-bottom:12px;">
+          <span class="studio-muted">Checking connector status...</span>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn" style="background:#16a34a;" onclick="connectStudioWa()">Connect / Show QR</button>
+          <button type="button" class="btn btn-ghost" id="studioWaDiscBtn" style="display:none; color:#dc2626;" onclick="disconnectStudioWa()">Disconnect</button>
+        </div>
+      </div>
+
+      <div class="studio-card">
+        <h3>
+          <span>📝 Sub-Workspace Message Templates</span>
+          <button type="button" class="ws-add-btn" onclick="addWaTemplate()">+ Add Template</button>
+        </h3>
+        <div class="studio-muted" style="margin-bottom:10px;">Saved per sub-workspace. Use <code>{{name}}</code>, <code>{{reg_number}}</code>, <code>{{event_name}}</code>.</div>
+        <div id="studioWaTemplatesList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LMS & Materials Tab -->
+  <div class="mod-panel" id="panel-lms">
+    <div class="studio-card" style="margin-bottom:16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+      <div>
+        <h3 style="margin:0;">📚 LMS &amp; Study Material</h3>
+        <div class="studio-muted">Organize modules, PDFs, Google Drive links, and video recordings for this sub-workspace.</div>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="btn" onclick="addLmsModule()">+ Add Module / Day</button>
+      </div>
+    </div>
+    <div id="lmsModulesList"></div>
+  </div>
+
+  <!-- Attendance Tab -->
+  <div class="mod-panel" id="panel-attendance">
+    <div class="studio-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <div>
+          <h3 style="margin:0;">✅ Session Attendance</h3>
+          <div class="studio-muted">Track session-wise attendance for registered attendees in this sub-workspace.</div>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <select id="attSessionSelect" onchange="renderAttendanceTable()" style="width:auto; min-width:180px;"></select>
+          <button type="button" class="btn btn-outline" onclick="createAttendanceSession()">+ New Session</button>
+          <button type="button" class="btn btn-ghost" onclick="loadAttendanceAttendees()">🔄 Sync Attendees</button>
+        </div>
+      </div>
+      <div id="attStatsBar" class="studio-muted" style="margin-bottom:8px;"></div>
+      <div id="attTableWrap" style="overflow-x:auto;"></div>
+    </div>
+  </div>
+
+  <!-- Notes & Notices Tab -->
+  <div class="mod-panel" id="panel-notes">
+    <div class="studio-grid">
+      <div class="studio-card">
+        <h3>
+          <span>🗒 Private Trainer Prep Notes</span>
+          <button type="button" class="ws-add-btn" onclick="addSubWsNote('private')">+ Add Note</button>
+        </h3>
+        <div class="studio-muted" style="margin-bottom:10px;">Internal checklist, speaker cues, or batch remarks (only visible to trainers).</div>
+        <div id="privateNotesList"></div>
+      </div>
+      <div class="studio-card">
+        <h3>
+          <span>📢 Student Announcements / Notice Board</span>
+          <button type="button" class="ws-add-btn" onclick="addSubWsNote('public')">+ Post Notice</button>
+        </h3>
+        <div class="studio-muted" style="margin-bottom:10px;">Updates, Zoom links, or homework prompts for attendees of this sub-workspace.</div>
+        <div id="publicNotesList"></div>
+      </div>
+    </div>
+  </div>
+</main>
 </div> <!-- End app-shell -->
 </div> <!-- End appContainer -->
 
@@ -713,6 +912,10 @@ function initAuth() {
                   const localKey = wsKey === 'default' ? 'eventFormBuilderStore' : ('eventFormBuilderStore_' + wsKey);
                   localStorage.setItem(localKey, userData[k]);
                   needsReload = true;
+              } else if (k.startsWith('subwsdata_')) {
+                  const swKey = k.replace('subwsdata_', '');
+                  localStorage.setItem('subws_data_' + swKey, userData[k]);
+                  needsReload = true;
               }
           });
           
@@ -724,6 +927,7 @@ function initAuth() {
               populateFormFromEvent(store.events[store.activeId]);
               buildPreview();
               updateVariablePanel();
+              refreshAllModuleTabs();
           }
       }
 
@@ -963,6 +1167,7 @@ function reloadActiveStoreAndUI() {
   renderEventList();
   populateFormFromEvent(store.events[store.activeId]);
   buildPreview();
+  refreshAllModuleTabs();
   syncToFirestore();
 }
 
@@ -1795,6 +2000,428 @@ renderEventList();
 populateFormFromEvent(store.events[store.activeId]);
 wireLiveSync();
 updateVariablePanel();
+
+/* ── Sub-Workspace Module Tabs & Trainer Studio Logic ── */
+let activeModuleTab = 'form';
+let subWsData = {
+  lmsModules: [],
+  waTemplates: [],
+  attendanceSessions: [],
+  privateNotes: [],
+  publicNotes: []
+};
+let attAttendeesCache = [];
+let studioWaEventSource = null;
+
+function defaultSubWsData() {
+  return {
+    lmsModules: [],
+    waTemplates: [
+      { id: 'tpl_1', title: 'Registration Confirmation', body: 'Hi {{name}}, your registration (#{{reg_number}}) for *{{event_name}}* is confirmed!' },
+      { id: 'tpl_2', title: 'Study Material Link', body: 'Hi {{name}}, here is the study material for *{{event_name}}*: ' }
+    ],
+    attendanceSessions: [
+      { id: 'sess_1', name: 'Session 1', date: new Date().toISOString().split('T')[0], marks: {} }
+    ],
+    privateNotes: [],
+    publicNotes: []
+  };
+}
+
+function loadSubWsData() {
+  const key = 'subws_data_' + FS_STORE_KEY;
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      const def = defaultSubWsData();
+      subWsData = {
+        lmsModules: Array.isArray(parsed.lmsModules) ? parsed.lmsModules : def.lmsModules,
+        waTemplates: Array.isArray(parsed.waTemplates) ? parsed.waTemplates : def.waTemplates,
+        attendanceSessions: Array.isArray(parsed.attendanceSessions) && parsed.attendanceSessions.length ? parsed.attendanceSessions : def.attendanceSessions,
+        privateNotes: Array.isArray(parsed.privateNotes) ? parsed.privateNotes : [],
+        publicNotes: Array.isArray(parsed.publicNotes) ? parsed.publicNotes : []
+      };
+      return;
+    }
+  } catch (e) {}
+  subWsData = defaultSubWsData();
+}
+
+async function saveSubWsData() {
+  const key = 'subws_data_' + FS_STORE_KEY;
+  try { localStorage.setItem(key, JSON.stringify(subWsData)); } catch (e) {}
+  if (currentUser && window.db) {
+    try {
+      await window.db.collection('users').doc(currentUser.uid).update({
+        [`subwsdata_${FS_STORE_KEY}`]: JSON.stringify(subWsData)
+      });
+    } catch (e) {}
+  }
+}
+
+function switchModuleTab(tab) {
+  activeModuleTab = tab;
+  document.querySelectorAll('.mod-tab').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-tab') === tab);
+  });
+  document.querySelectorAll('.mod-panel').forEach(p => {
+    p.classList.toggle('active', p.id === 'panel-' + tab);
+  });
+  if (tab === 'registrations') refreshRegistrationsTab();
+  if (tab === 'whatsapp') { checkStudioWaStatus(); renderWaTemplates(); }
+  if (tab === 'lms') renderLmsModules();
+  if (tab === 'attendance') { populateAttSessions(); loadAttendanceAttendees(); }
+  if (tab === 'notes') renderSubWsNotes();
+}
+
+function refreshAllModuleTabs() {
+  loadSubWsData();
+  if (activeModuleTab === 'registrations') refreshRegistrationsTab();
+  if (activeModuleTab === 'whatsapp') { checkStudioWaStatus(); renderWaTemplates(); }
+  if (activeModuleTab === 'lms') renderLmsModules();
+  if (activeModuleTab === 'attendance') { populateAttSessions(); loadAttendanceAttendees(); }
+  if (activeModuleTab === 'notes') renderSubWsNotes();
+}
+
+/* ── 1. Registrations Tab ── */
+function refreshRegistrationsTab() {
+  const ev = store.events[store.activeId];
+  const titleEl = document.getElementById('regTabEventTitle');
+  const frame = document.getElementById('regTabFrame');
+  const empty = document.getElementById('regTabEmpty');
+  const ext = document.getElementById('regTabExternalLink');
+  if (!titleEl || !frame || !empty) return;
+
+  titleEl.textContent = ev ? (ev.formTitle || ev.name || 'Untitled') : 'No Event';
+  if (ev && ev.generated && ev.slug) {
+    const url = `./dashboard.html?slug=${encodeURIComponent(ev.slug)}`;
+    empty.style.display = 'none';
+    frame.style.display = 'block';
+    frame.src = url;
+    if (ext) { ext.href = url; ext.style.display = 'inline-flex'; }
+  } else {
+    frame.style.display = 'none';
+    frame.src = 'about:blank';
+    empty.style.display = 'block';
+    if (ext) ext.style.display = 'none';
+  }
+}
+
+/* ── 2. WhatsApp CRM Tab ── */
+function getStudioWaUrl() {
+  return (localStorage.getItem('wa_connector_url') || 'http://localhost:5050').replace(/\/+$/, '');
+}
+function saveStudioWaUrl() {
+  const inp = document.getElementById('studioWaUrl');
+  localStorage.setItem('wa_connector_url', (inp.value || 'http://localhost:5050').trim().replace(/\/+$/, ''));
+  checkStudioWaStatus();
+  showToast('Connector URL saved');
+}
+async function checkStudioWaStatus() {
+  const urlInp = document.getElementById('studioWaUrl');
+  if (urlInp) urlInp.value = getStudioWaUrl();
+  const badge = document.getElementById('studioWaBadge');
+  const box = document.getElementById('studioWaQrBox');
+  const disc = document.getElementById('studioWaDiscBtn');
+  if (!badge || !box) return;
+  try {
+    const res = await fetch(`${getStudioWaUrl()}/api/status?sessionId=default`);
+    const data = await res.json();
+    if (data.status === 'connected') {
+      badge.className = 'badge-pill green';
+      badge.textContent = data.phone ? `Connected (+${data.phone})` : 'Connected';
+      box.innerHTML = `<div style="color:#16a34a; font-weight:600;">✅ WhatsApp Connected (${data.phone ? '+' + data.phone : 'Active'})</div>`;
+      if (disc) disc.style.display = 'inline-flex';
+    } else if (data.qr) {
+      badge.className = 'badge-pill blue';
+      badge.textContent = 'Scan QR';
+      box.innerHTML = `<img src="${data.qr}" style="max-width:200px; border-radius:8px;" alt="QR"><div class="studio-muted" style="margin-top:6px;">Open WhatsApp → Linked Devices → Scan QR</div>`;
+      if (disc) disc.style.display = 'none';
+    } else {
+      badge.className = 'badge-pill';
+      badge.textContent = data.status || 'Disconnected';
+      box.innerHTML = `<span class="studio-muted">Not connected. Click "Connect / Show QR" to link WhatsApp.</span>`;
+      if (disc) disc.style.display = 'none';
+    }
+  } catch (e) {
+    badge.className = 'badge-pill';
+    badge.textContent = 'Offline';
+    box.innerHTML = `<span style="color:#dc2626; font-size:0.83rem;">Connector offline at ${escapeHtml(getStudioWaUrl())}. Start <code>whatsapp-standalone-connector</code> on port 5050.</span>`;
+    if (disc) disc.style.display = 'none';
+  }
+}
+async function connectStudioWa() {
+  const box = document.getElementById('studioWaQrBox');
+  box.innerHTML = '<span class="studio-muted">Generating QR code...</span>';
+  try {
+    await fetch(`${getStudioWaUrl()}/api/connect`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sessionId: 'default' })
+    });
+    if (studioWaEventSource) studioWaEventSource.close();
+    studioWaEventSource = new EventSource(`${getStudioWaUrl()}/api/qr-stream?sessionId=default`);
+    studioWaEventSource.onmessage = (ev) => {
+      try {
+        const msg = JSON.parse(ev.data);
+        if (msg.type === 'qr' && msg.qr) {
+          box.innerHTML = `<img src="${msg.qr}" style="max-width:200px; border-radius:8px;" alt="QR"><div class="studio-muted" style="margin-top:6px;">Open WhatsApp → Linked Devices → Scan QR</div>`;
+        } else if (msg.type === 'status' && msg.status === 'connected') {
+          checkStudioWaStatus();
+        }
+      } catch (err) {}
+    };
+  } catch (e) {
+    box.innerHTML = `<span style="color:#dc2626; font-size:0.83rem;">Could not reach ${escapeHtml(getStudioWaUrl())}.</span>`;
+  }
+}
+async function disconnectStudioWa() {
+  if (!confirm('Disconnect WhatsApp?')) return;
+  await fetch(`${getStudioWaUrl()}/api/disconnect`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sessionId: 'default' })
+  });
+  checkStudioWaStatus();
+}
+function renderWaTemplates() {
+  const list = document.getElementById('studioWaTemplatesList');
+  if (!list) return;
+  if (!subWsData.waTemplates.length) {
+    list.innerHTML = '<div class="studio-muted">No templates yet. Click "+ Add Template" to create one.</div>';
+    return;
+  }
+  list.innerHTML = subWsData.waTemplates.map(t => `
+    <div class="note-item">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+        <strong>${escapeHtml(t.title)}</strong>
+        <button type="button" class="ws-icon-btn" onclick="deleteWaTemplate('${escapeHtml(t.id)}')" title="Delete">🗑</button>
+      </div>
+      <div class="studio-muted" style="white-space:pre-wrap;">${escapeHtml(t.body)}</div>
+    </div>
+  `).join('');
+}
+function addWaTemplate() {
+  const title = prompt('Template title (e.g. Zoom Link Reminder):');
+  if (!title || !title.trim()) return;
+  const body = prompt('Message text (you can use {{name}}, {{reg_number}}, {{event_name}}):');
+  if (!body || !body.trim()) return;
+  subWsData.waTemplates.push({ id: 'tpl_' + Date.now(), title: title.trim(), body: body.trim() });
+  saveSubWsData();
+  renderWaTemplates();
+}
+function deleteWaTemplate(id) {
+  subWsData.waTemplates = subWsData.waTemplates.filter(t => t.id !== id);
+  saveSubWsData();
+  renderWaTemplates();
+}
+
+/* ── 3. LMS & Study Material Tab ── */
+function renderLmsModules() {
+  const list = document.getElementById('lmsModulesList');
+  if (!list) return;
+  if (!subWsData.lmsModules.length) {
+    list.innerHTML = `<div class="studio-card" style="text-align:center; color:var(--muted); padding:30px;">No LMS modules yet for this sub-workspace. Click <strong>+ Add Module / Day</strong> to organize slides, PDFs, or recordings.</div>`;
+    return;
+  }
+  list.innerHTML = subWsData.lmsModules.map(mod => `
+    <div class="lms-mod">
+      <div class="lms-mod-head">
+        <div>
+          <strong>${escapeHtml(mod.title)}</strong>
+          <span class="badge-pill blue" style="margin-left:6px;">${escapeHtml(mod.access || 'All Registered')}</span>
+        </div>
+        <div style="display:flex; gap:6px;">
+          <button type="button" class="ws-add-btn" onclick="addLmsResource('${escapeHtml(mod.id)}')">+ Add Material</button>
+          <button type="button" class="ws-icon-btn" onclick="deleteLmsModule('${escapeHtml(mod.id)}')" title="Delete Module">🗑</button>
+        </div>
+      </div>
+      ${(mod.resources && mod.resources.length) ? mod.resources.map(r => `
+        <div class="lms-res-row">
+          <div>
+            <span class="badge-pill" style="margin-right:6px;">${escapeHtml(r.type.toUpperCase())}</span>
+            <a href="${escapeHtml(r.url)}" target="_blank" style="color:var(--emerald); font-weight:500; text-decoration:none;">${escapeHtml(r.title)}</a>
+          </div>
+          <button type="button" class="ws-icon-btn" onclick="deleteLmsResource('${escapeHtml(mod.id)}','${escapeHtml(r.id)}')" title="Remove">✕</button>
+        </div>
+      `).join('') : '<div class="studio-muted">No materials added yet.</div>'}
+    </div>
+  `).join('');
+}
+function addLmsModule() {
+  const title = prompt('Module / Session title (e.g. Day 1: Foundations):');
+  if (!title || !title.trim()) return;
+  const access = prompt('Access rule (All Registered / Approved Only / Attended Only):', 'All Registered') || 'All Registered';
+  subWsData.lmsModules.push({ id: 'mod_' + Date.now(), title: title.trim(), access: access.trim(), resources: [] });
+  saveSubWsData();
+  renderLmsModules();
+}
+function deleteLmsModule(modId) {
+  if (!confirm('Delete this module and its materials?')) return;
+  subWsData.lmsModules = subWsData.lmsModules.filter(m => m.id !== modId);
+  saveSubWsData();
+  renderLmsModules();
+}
+function addLmsResource(modId) {
+  const mod = subWsData.lmsModules.find(m => m.id === modId);
+  if (!mod) return;
+  const title = prompt('Material title (e.g. Day 1 Slides PDF):');
+  if (!title || !title.trim()) return;
+  const type = prompt('Type (pdf / video / link):', 'pdf') || 'link';
+  const url = prompt('URL (Google Drive, YouTube, or direct link):');
+  if (!url || !url.trim()) return;
+  mod.resources = mod.resources || [];
+  mod.resources.push({ id: 'res_' + Date.now(), title: title.trim(), type: type.trim().toLowerCase(), url: url.trim() });
+  saveSubWsData();
+  renderLmsModules();
+}
+function deleteLmsResource(modId, resId) {
+  const mod = subWsData.lmsModules.find(m => m.id === modId);
+  if (!mod) return;
+  mod.resources = (mod.resources || []).filter(r => r.id !== resId);
+  saveSubWsData();
+  renderLmsModules();
+}
+
+/* ── 4. Attendance Tab ── */
+function populateAttSessions() {
+  const sel = document.getElementById('attSessionSelect');
+  if (!sel) return;
+  const prev = sel.value;
+  sel.innerHTML = '';
+  subWsData.attendanceSessions.forEach(s => {
+    const opt = document.createElement('option');
+    opt.value = s.id;
+    opt.textContent = `${s.name} (${s.date})`;
+    sel.appendChild(opt);
+  });
+  if (prev && subWsData.attendanceSessions.find(s => s.id === prev)) sel.value = prev;
+}
+function createAttendanceSession() {
+  const name = prompt('Session name (e.g. Day 2 Morning):', `Session ${subWsData.attendanceSessions.length + 1}`);
+  if (!name || !name.trim()) return;
+  const date = prompt('Session date (YYYY-MM-DD):', new Date().toISOString().split('T')[0]) || new Date().toISOString().split('T')[0];
+  const id = 'sess_' + Date.now();
+  subWsData.attendanceSessions.push({ id, name: name.trim(), date: date.trim(), marks: {} });
+  saveSubWsData();
+  populateAttSessions();
+  document.getElementById('attSessionSelect').value = id;
+  renderAttendanceTable();
+}
+async function loadAttendanceAttendees() {
+  const wrap = document.getElementById('attTableWrap');
+  const ev = store.events[store.activeId];
+  if (!ev || !ev.slug || !window.db) {
+    attAttendeesCache = [];
+    if (wrap) wrap.innerHTML = '<div class="studio-muted" style="padding:20px 0;">Generate a live form first in <strong>📝 Form &amp; QR</strong> to load registered attendees.</div>';
+    return;
+  }
+  if (wrap) wrap.innerHTML = '<div class="studio-muted" style="padding:16px 0;">Loading attendees...</div>';
+  try {
+    const snap = await window.db.collection('registrations').where('event_slug', '==', ev.slug).get();
+    attAttendeesCache = [];
+    snap.forEach(doc => {
+      const d = doc.data();
+      const raw = d.data || {};
+      const nameKey = Object.keys(raw).find(k => /name/i.test(k) && !/event/i.test(k));
+      const phoneKey = Object.keys(raw).find(k => /phone|mobile|whatsapp|contact|tel/i.test(k));
+      attAttendeesCache.push({
+        id: doc.id,
+        reg: d.reg_number || '',
+        name: nameKey ? raw[nameKey] : 'Participant',
+        phone: phoneKey ? raw[phoneKey] : '',
+        status: d.status || 'Pending'
+      });
+    });
+    renderAttendanceTable();
+  } catch (e) {
+    if (wrap) wrap.innerHTML = `<div style="color:#dc2626;">Error loading attendees: ${escapeHtml(e.message)}</div>`;
+  }
+}
+function renderAttendanceTable() {
+  const wrap = document.getElementById('attTableWrap');
+  const stats = document.getElementById('attStatsBar');
+  const sessId = document.getElementById('attSessionSelect')?.value;
+  const sess = subWsData.attendanceSessions.find(s => s.id === sessId) || subWsData.attendanceSessions[0];
+  if (!wrap || !sess) return;
+  if (!attAttendeesCache.length) {
+    if (stats) stats.textContent = '';
+    wrap.innerHTML = '<div class="studio-muted" style="padding:16px 0;">No registrations found yet for the active form.</div>';
+    return;
+  }
+  let presentCount = 0;
+  const rows = attAttendeesCache.map(a => {
+    const mark = (sess.marks && sess.marks[a.id]) || 'Absent';
+    if (mark === 'Present') presentCount++;
+    const isP = mark === 'Present';
+    return `<tr>
+      <td><strong>${escapeHtml(a.reg)}</strong></td>
+      <td>${escapeHtml(a.name)}</td>
+      <td>${escapeHtml(a.phone)}</td>
+      <td><span class="badge-pill">${escapeHtml(a.status)}</span></td>
+      <td>
+        <button type="button" class="btn ${isP ? '' : 'btn-ghost'}" style="padding:4px 10px; font-size:0.78rem; ${isP ? 'background:#16a34a;' : ''}" onclick="toggleAttendeeMark('${escapeHtml(sess.id)}','${escapeHtml(a.id)}')">
+          ${isP ? '✔ Present' : 'Mark Present'}
+        </button>
+      </td>
+    </tr>`;
+  }).join('');
+  if (stats) stats.innerHTML = `Present: <strong>${presentCount}</strong> / ${attAttendeesCache.length}`;
+  wrap.innerHTML = `<table class="att-table"><thead><tr><th>Reg #</th><th>Name</th><th>Phone</th><th>Status</th><th>Attendance</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+function toggleAttendeeMark(sessId, docId) {
+  const sess = subWsData.attendanceSessions.find(s => s.id === sessId);
+  if (!sess) return;
+  sess.marks = sess.marks || {};
+  sess.marks[docId] = sess.marks[docId] === 'Present' ? 'Absent' : 'Present';
+  saveSubWsData();
+  renderAttendanceTable();
+}
+
+/* ── 5. Notes & Notices Tab ── */
+function renderSubWsNotes() {
+  const priv = document.getElementById('privateNotesList');
+  const pub = document.getElementById('publicNotesList');
+  if (priv) {
+    priv.innerHTML = subWsData.privateNotes.length ? subWsData.privateNotes.map(n => `
+      <div class="note-item">
+        <div style="display:flex; justify-content:space-between; gap:8px;">
+          <div style="white-space:pre-wrap;">${escapeHtml(n.text)}</div>
+          <button type="button" class="ws-icon-btn" onclick="deleteSubWsNote('private','${escapeHtml(n.id)}')">✕</button>
+        </div>
+        <div class="studio-muted" style="font-size:0.72rem; margin-top:4px;">${escapeHtml(new Date(n.createdAt).toLocaleString())}</div>
+      </div>
+    `).join('') : '<div class="studio-muted">No private notes yet.</div>';
+  }
+  if (pub) {
+    pub.innerHTML = subWsData.publicNotes.length ? subWsData.publicNotes.map(n => `
+      <div class="note-item">
+        <div style="display:flex; justify-content:space-between; gap:8px;">
+          <div style="white-space:pre-wrap;">${escapeHtml(n.text)}</div>
+          <button type="button" class="ws-icon-btn" onclick="deleteSubWsNote('public','${escapeHtml(n.id)}')">✕</button>
+        </div>
+        <div class="studio-muted" style="font-size:0.72rem; margin-top:4px;">${escapeHtml(new Date(n.createdAt).toLocaleString())}</div>
+      </div>
+    `).join('') : '<div class="studio-muted">No announcements posted yet.</div>';
+  }
+}
+function addSubWsNote(kind) {
+  const label = kind === 'private' ? 'private trainer note' : 'student announcement';
+  const text = prompt(`Enter ${label}:`);
+  if (!text || !text.trim()) return;
+  const item = { id: 'note_' + Date.now(), text: text.trim(), createdAt: new Date().toISOString() };
+  if (kind === 'private') subWsData.privateNotes.unshift(item);
+  else subWsData.publicNotes.unshift(item);
+  saveSubWsData();
+  renderSubWsNotes();
+}
+function deleteSubWsNote(kind, id) {
+  if (kind === 'private') subWsData.privateNotes = subWsData.privateNotes.filter(n => n.id !== id);
+  else subWsData.publicNotes = subWsData.publicNotes.filter(n => n.id !== id);
+  saveSubWsData();
+  renderSubWsNotes();
+}
+
+loadSubWsData();
 </script>
 </body>
 </html>
