@@ -331,6 +331,7 @@
     let activeModId = null;
     let activeResId = null;
     let activeSeekSec = 0;
+    let editingNoteId = null;
     let ytPlayer = null;
     let ytTimer = null;
     let pendingYtInit = null;
@@ -808,16 +809,29 @@
       const dm = String(resObj.url || '').match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
       wrap.innerHTML = items.length ? items.map(it => {
         const jumpDrive = dm ? `https://drive.google.com/file/d/${esc(dm[1])}/view?t=${it.seconds}s` : '';
-        return `<div class="bm-item">
-          <div style="display:flex; align-items:flex-start; gap:8px; flex:1; min-width:0;">
-            <button type="button" class="bm-time-pill" onclick="jumpToTimestamp(${it.seconds})" title="Jump to ${esc(it.timeLabel)}">▶ ${esc(it.timeLabel)}</button>
-            <div style="min-width:0;">
-              <span class="pill ${it.kind === 'bookmark' ? 'amber' : ''}" style="margin-right:5px;">${it.kind === 'bookmark' ? '🔖 Bookmark' : '📝 Note'}</span>
-              <span style="color:var(--ink); white-space:pre-wrap;">${esc(it.text)}</span>
-              ${jumpDrive ? `<a href="${jumpDrive}" target="_blank" rel="noopener noreferrer" style="font-size:0.74rem; color:var(--primary); margin-left:6px;">↗ Drive @ ${esc(it.timeLabel)}</a>` : ''}
+        const isEditing = editingNoteId === it.id;
+        return `<div class="bm-item" style="flex-direction:column; align-items:stretch;">
+          <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:10px;">
+            <div style="display:flex; align-items:flex-start; gap:8px; flex:1; min-width:0;">
+              <button type="button" class="bm-time-pill" onclick="jumpToTimestamp(${it.seconds})" title="Jump to ${esc(it.timeLabel)}">▶ ${esc(it.timeLabel)}</button>
+              <div style="min-width:0; flex:1;">
+                <span class="pill ${it.kind === 'bookmark' ? 'amber' : ''}" style="margin-right:5px;">${it.kind === 'bookmark' ? '🔖 Bookmark' : '📝 Note'}</span>
+                <span style="color:var(--ink); white-space:pre-wrap;">${esc(it.text)}</span>
+                ${jumpDrive ? `<a href="${jumpDrive}" target="_blank" rel="noopener noreferrer" style="font-size:0.74rem; color:var(--primary); margin-left:6px;">↗ Drive @ ${esc(it.timeLabel)}</a>` : ''}
+              </div>
+            </div>
+            <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+              <button type="button" class="btn btn-outline" style="padding:3px 8px; font-size:0.72rem;" onclick="startEditBookmarkNote('${esc(it.id)}')">✏ ${it.kind === 'bookmark' && /^Bookmarked at /.test(it.text || '') ? 'Add Note' : 'Edit Note'}</button>
+              <button type="button" style="border:none; background:none; color:#94a3b8; cursor:pointer; font-size:0.9rem;" onclick="deleteBookmarkOrNote('${esc(it.id)}')" title="Delete">✕</button>
             </div>
           </div>
-          <button type="button" style="border:none; background:none; color:#94a3b8; cursor:pointer; font-size:0.9rem;" onclick="deleteBookmarkOrNote('${esc(it.id)}')" title="Delete">✕</button>
+          ${isEditing ? `
+            <div style="margin-top:8px; padding-top:8px; border-top:1px dashed var(--line); display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <input type="text" id="bmEditInput_${esc(it.id)}" value="${esc(/^Bookmarked at /.test(it.text || '') ? '' : it.text)}" placeholder="Write your note for ${esc(it.timeLabel)}..." style="flex:1; min-width:200px; margin-bottom:0; padding:6px 10px; font-size:0.84rem;" onkeydown="if(event.key==='Enter'){saveEditBookmarkNote('${esc(it.id)}');}">
+              <button type="button" class="btn" style="padding:6px 12px; font-size:0.76rem;" onclick="saveEditBookmarkNote('${esc(it.id)}')">💾 Save</button>
+              <button type="button" class="btn btn-outline" style="padding:6px 10px; font-size:0.76rem;" onclick="cancelEditBookmarkNote()">Cancel</button>
+            </div>
+          ` : ''}
         </div>`;
       }).join('') : '<div style="font-size:0.8rem; color:var(--muted); margin-top:8px;">No bookmarks or notes saved for this screen yet.</div>';
     }
@@ -912,6 +926,31 @@
       const vp = document.getElementById('playerViewport');
       const cur = getCurrentResObj();
       if (vp && cur) vp.innerHTML = buildEmbedHtml(cur, sec);
+    }
+
+    function startEditBookmarkNote(itemId) {
+      editingNoteId = itemId;
+      renderBookmarksListOnly(activeModId, getCurrentResObj());
+      const inp = document.getElementById('bmEditInput_' + itemId);
+      if (inp) setTimeout(() => inp.focus(), 20);
+    }
+
+    function cancelEditBookmarkNote() {
+      editingNoteId = null;
+      renderBookmarksListOnly(activeModId, getCurrentResObj());
+    }
+
+    function saveEditBookmarkNote(itemId) {
+      if (!activeModId || !activeResId) return;
+      const key = getLessonKey(activeModId, activeResId);
+      const item = (notesMap[key] || []).find(x => x.id === itemId);
+      const inp = document.getElementById('bmEditInput_' + itemId);
+      if (!item || !inp) return;
+      const val = inp.value.trim();
+      item.text = val || `Bookmarked at ${item.timeLabel}`;
+      editingNoteId = null;
+      saveNotesMap();
+      renderBookmarksListOnly(activeModId, getCurrentResObj());
     }
 
     function deleteBookmarkOrNote(itemId) {
