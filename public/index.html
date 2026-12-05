@@ -3694,6 +3694,15 @@ function saveLmsSection() {
   const allowedSubWsIds = Array.from(document.querySelectorAll('.lms-sec-sub-cb:checked')).map(c => c.value);
   const allowedUserIds = Array.from(window._lmsTempAllowedUsers || []);
 
+  const duplicate = (subWsData.lmsModules || []).find(m =>
+    m.id !== editingLmsSectionId &&
+    (m.title || '').trim().toLowerCase() === title.toLowerCase()
+  );
+  if (duplicate) {
+    alert(`Section "${title}" already exists in this Sub-Workspace. Please choose a different name.`);
+    return;
+  }
+
   if (editingLmsSectionId) {
     const mod = subWsData.lmsModules.find(m => m.id === editingLmsSectionId);
     if (mod) {
