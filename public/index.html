@@ -895,6 +895,83 @@
 </div> <!-- End app-shell -->
 </div> <!-- End appContainer -->
 
+<!-- LMS Create / Edit Section & Access Modal -->
+<div class="ws-modal-backdrop" id="lmsSectionModal">
+  <div class="ws-modal" style="max-width:520px;">
+    <div class="ws-modal-head">
+      <h3 id="lmsSectionModalTitle">📚 Create LMS Section</h3>
+      <button type="button" class="ws-icon-btn" style="font-size:1.1rem;" onclick="closeLmsSectionModal()">✕</button>
+    </div>
+    <div class="ws-modal-body" style="max-height:70vh; overflow-y:auto;">
+      <div>
+        <label class="field-label">Section / Module Title</label>
+        <input type="text" id="lmsSecTitleInput" placeholder="e.g. Day 1: Foundations">
+      </div>
+      <div>
+        <label class="field-label">Who Can Access This Section?</label>
+        <select id="lmsSecAccessSel" onchange="onLmsAccessModeChange()">
+          <option value="All Registered">All Registered Users</option>
+          <option value="Approved Only">Approved Users Only</option>
+          <option value="Attended Only">Attended Users Only</option>
+          <option value="Sub-Workspaces">Specific Sub-Workspaces (Sub-Verticals)</option>
+          <option value="Individual Users">Specific Individual Users</option>
+        </select>
+      </div>
+      <div id="lmsSecSubWsBox" style="display:none; padding:10px 12px; background:var(--paper); border:1px solid var(--line); border-radius:8px;">
+        <div style="font-size:0.8rem; font-weight:600; margin-bottom:6px;">Select Sub-Workspaces (Sub-Verticals):</div>
+        <div id="lmsSecSubWsList" style="display:flex; flex-direction:column; gap:6px; max-height:160px; overflow-y:auto;"></div>
+      </div>
+      <div id="lmsSecUsersBox" style="display:none; padding:10px 12px; background:var(--paper); border:1px solid var(--line); border-radius:8px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <span style="font-size:0.8rem; font-weight:600;">Select Individual Registered Users:</span>
+          <input type="text" id="lmsSecUserFilter" placeholder="Filter name/reg..." oninput="renderLmsSectionUserList()" style="width:150px; padding:4px 8px; font-size:0.76rem;">
+        </div>
+        <div id="lmsSecUsersList" style="display:flex; flex-direction:column; gap:5px; max-height:180px; overflow-y:auto;"></div>
+      </div>
+    </div>
+    <div class="ws-modal-foot">
+      <button type="button" class="btn btn-ghost" onclick="closeLmsSectionModal()">Cancel</button>
+      <button type="button" class="btn" onclick="saveLmsSection()">💾 Save Section</button>
+    </div>
+  </div>
+</div>
+
+<!-- LMS Add Material Link Modal -->
+<div class="ws-modal-backdrop" id="lmsAddLinkModal">
+  <div class="ws-modal" style="max-width:460px;">
+    <div class="ws-modal-head">
+      <h3>🔗 Add Material / Link</h3>
+      <button type="button" class="ws-icon-btn" style="font-size:1.1rem;" onclick="closeLmsAddLinkModal()">✕</button>
+    </div>
+    <div class="ws-modal-body">
+      <div>
+        <label class="field-label">Material Title</label>
+        <input type="text" id="lmsLinkTitleInput" placeholder="e.g. Day 1 Slides PDF">
+      </div>
+      <div>
+        <label class="field-label">Content Type</label>
+        <select id="lmsLinkTypeSel">
+          <option value="pdf">📄 PDF Document</option>
+          <option value="image">🖼 Image / Poster</option>
+          <option value="video">🎥 Video / Recording</option>
+          <option value="link">🔗 External / Drive Link</option>
+        </select>
+      </div>
+      <div>
+        <label class="field-label">URL (Google Drive, YouTube, or direct link)</label>
+        <input type="url" id="lmsLinkUrlInput" placeholder="https://...">
+      </div>
+      <label style="display:flex; align-items:center; gap:8px; font-size:0.84rem; font-weight:600; cursor:pointer;">
+        <input type="checkbox" id="lmsLinkVisibleChk" checked> Visible in User LMS immediately
+      </label>
+    </div>
+    <div class="ws-modal-foot">
+      <button type="button" class="btn btn-ghost" onclick="closeLmsAddLinkModal()">Cancel</button>
+      <button type="button" class="btn" onclick="saveLmsAddLink()">💾 Add to Section</button>
+    </div>
+  </div>
+</div>
+
 <!-- LMS Preview Modal -->
 <div class="ws-modal-backdrop" id="lmsPreviewModal">
   <div class="ws-modal" style="max-width:720px;">
@@ -2455,6 +2532,8 @@ async function saveSubWsData() {
           id: m.id,
           title: m.title,
           access: m.access || 'All Registered',
+          allowedSubWsIds: m.allowedSubWsIds || [],
+          allowedUserIds: m.allowedUserIds || [],
           resources: (m.resources || []).filter(r => r.visible !== false)
         }));
         await window.db.collection('events').doc(ev.slug).set({
@@ -3014,15 +3093,23 @@ function renderLmsModules() {
     list.innerHTML = `<div class="studio-card" style="text-align:center; color:var(--muted); padding:30px;">No LMS modules yet for this sub-workspace. Click <strong>+ Add Module / Day</strong> or upload a file above.</div>`;
     return;
   }
-  list.innerHTML = subWsData.lmsModules.map(mod => `
+  list.innerHTML = subWsData.lmsModules.map(mod => {
+    let accessLabel = mod.access || 'All Registered';
+    if (accessLabel === 'Sub-Workspaces' && Array.isArray(mod.allowedSubWsIds)) {
+      accessLabel = `Sub-Workspaces (${mod.allowedSubWsIds.length})`;
+    } else if (accessLabel === 'Individual Users' && Array.isArray(mod.allowedUserIds)) {
+      accessLabel = `Individual Users (${mod.allowedUserIds.length})`;
+    }
+    return `
     <div class="lms-mod">
       <div class="lms-mod-head">
         <div>
           <strong>${escapeHtml(mod.title)}</strong>
-          <span class="badge-pill blue" style="margin-left:6px;">${escapeHtml(mod.access || 'All Registered')}</span>
+          <span class="badge-pill blue" style="margin-left:6px;">${escapeHtml(accessLabel)}</span>
         </div>
         <div style="display:flex; gap:6px;">
           <button type="button" class="ws-add-btn" onclick="addLmsResource('${escapeHtml(mod.id)}')">+ Add Link</button>
+          <button type="button" class="ws-icon-btn" onclick="openLmsSectionModal('${escapeHtml(mod.id)}')" title="Edit Section &amp; Access">⚙</button>
           <button type="button" class="ws-icon-btn" onclick="deleteLmsModule('${escapeHtml(mod.id)}')" title="Delete Module">🗑</button>
         </div>
       </div>
@@ -3053,34 +3140,168 @@ function renderLmsModules() {
         </div>`;
       }).join('') : '<div class="studio-muted">No materials added yet.</div>'}
     </div>
+  `; }).join('');
+}
+
+let editingLmsSectionId = null;
+let lmsAddLinkModId = null;
+let lmsSectionUsersCache = [];
+
+function addLmsModule() {
+  openLmsSectionModal(null);
+}
+
+async function openLmsSectionModal(modId) {
+  editingLmsSectionId = modId || null;
+  const mod = modId ? subWsData.lmsModules.find(m => m.id === modId) : null;
+  document.getElementById('lmsSectionModalTitle').textContent = mod ? '⚙ Edit LMS Section & Access' : '📚 Create LMS Section';
+  document.getElementById('lmsSecTitleInput').value = mod ? (mod.title || '') : '';
+  document.getElementById('lmsSecAccessSel').value = mod ? (mod.access || 'All Registered') : 'All Registered';
+
+  // Render Sub-Workspaces checkboxes for current workspace
+  const ws = workspaces.find(w => w.id === activeWsId);
+  const subs = (ws && Array.isArray(ws.subWorkspaces)) ? ws.subWorkspaces : [];
+  const selectedSubs = new Set((mod && mod.allowedSubWsIds) || [activeSubWsId]);
+  document.getElementById('lmsSecSubWsList').innerHTML = subs.map(s => `
+    <label style="display:flex; align-items:center; gap:8px; font-size:0.84rem; cursor:pointer;">
+      <input type="checkbox" class="lms-sec-sub-cb" value="${escapeHtml(s.id)}" ${selectedSubs.has(s.id) ? 'checked' : ''}>
+      <span>${escapeHtml(s.name)}</span>
+    </label>
+  `).join('');
+
+  // Store selected user IDs on modal element for rendering
+  window._lmsTempAllowedUsers = new Set((mod && mod.allowedUserIds) || []);
+  document.getElementById('lmsSecUserFilter').value = '';
+  onLmsAccessModeChange();
+  document.getElementById('lmsSectionModal').classList.add('open');
+
+  // Preload registered users for Individual Users option
+  const ev = store.events[store.activeId];
+  const usersListEl = document.getElementById('lmsSecUsersList');
+  if (ev && ev.slug && window.db) {
+    usersListEl.innerHTML = '<div class="studio-muted">Loading registered users...</div>';
+    try {
+      const snap = await window.db.collection('registrations').where('event_slug', '==', ev.slug).get();
+      lmsSectionUsersCache = [];
+      snap.forEach(doc => {
+        const d = doc.data();
+        const raw = d.data || {};
+        const nameKey = Object.keys(raw).find(k => /name/i.test(k) && !/event/i.test(k));
+        const phoneKey = Object.keys(raw).find(k => /phone|mobile|whatsapp|contact|tel/i.test(k));
+        lmsSectionUsersCache.push({
+          id: doc.id,
+          reg: d.reg_number || '',
+          name: nameKey ? raw[nameKey] : 'Participant',
+          phone: phoneKey ? raw[phoneKey] : ''
+        });
+      });
+      renderLmsSectionUserList();
+    } catch (e) {
+      usersListEl.innerHTML = `<div style="color:#dc2626; font-size:0.8rem;">Could not load users: ${escapeHtml(e.message)}</div>`;
+    }
+  } else {
+    lmsSectionUsersCache = [];
+    usersListEl.innerHTML = '<div class="studio-muted" style="font-size:0.8rem;">Generate a form first to select individual registered users.</div>';
+  }
+}
+
+function renderLmsSectionUserList() {
+  const el = document.getElementById('lmsSecUsersList');
+  if (!el) return;
+  if (!lmsSectionUsersCache.length) {
+    el.innerHTML = '<div class="studio-muted" style="font-size:0.8rem;">No registered users found yet.</div>';
+    return;
+  }
+  const q = (document.getElementById('lmsSecUserFilter')?.value || '').trim().toLowerCase();
+  const sel = window._lmsTempAllowedUsers || new Set();
+  const filtered = lmsSectionUsersCache.filter(u =>
+    !q || u.name.toLowerCase().includes(q) || u.reg.toLowerCase().includes(q) || u.phone.toLowerCase().includes(q)
+  );
+  el.innerHTML = filtered.map(u => `
+    <label style="display:flex; align-items:center; gap:8px; font-size:0.82rem; cursor:pointer; padding:3px 4px; border-radius:5px;">
+      <input type="checkbox" value="${escapeHtml(u.id)}" ${sel.has(u.id) ? 'checked' : ''} onchange="if(this.checked){window._lmsTempAllowedUsers.add(this.value)}else{window._lmsTempAllowedUsers.delete(this.value)}">
+      <span><strong>${escapeHtml(u.reg)}</strong> — ${escapeHtml(u.name)} ${u.phone ? `<span class="studio-muted">(${escapeHtml(u.phone)})</span>` : ''}</span>
+    </label>
   `).join('');
 }
-function addLmsModule() {
-  const title = prompt('Module / Session title (e.g. Day 1: Foundations):');
-  if (!title || !title.trim()) return;
-  const access = prompt('Access rule (All Registered / Approved Only / Attended Only):', 'All Registered') || 'All Registered';
-  subWsData.lmsModules.push({ id: 'mod_' + Date.now(), title: title.trim(), access: access.trim(), resources: [] });
+
+function onLmsAccessModeChange() {
+  const mode = document.getElementById('lmsSecAccessSel').value;
+  document.getElementById('lmsSecSubWsBox').style.display = mode === 'Sub-Workspaces' ? 'block' : 'none';
+  document.getElementById('lmsSecUsersBox').style.display = mode === 'Individual Users' ? 'block' : 'none';
+}
+
+function closeLmsSectionModal() {
+  document.getElementById('lmsSectionModal').classList.remove('open');
+  editingLmsSectionId = null;
+}
+
+function saveLmsSection() {
+  const title = (document.getElementById('lmsSecTitleInput').value || '').trim();
+  if (!title) { alert('Please enter a section title.'); return; }
+  const access = document.getElementById('lmsSecAccessSel').value;
+  const allowedSubWsIds = Array.from(document.querySelectorAll('.lms-sec-sub-cb:checked')).map(c => c.value);
+  const allowedUserIds = Array.from(window._lmsTempAllowedUsers || []);
+
+  if (editingLmsSectionId) {
+    const mod = subWsData.lmsModules.find(m => m.id === editingLmsSectionId);
+    if (mod) {
+      mod.title = title;
+      mod.access = access;
+      mod.allowedSubWsIds = access === 'Sub-Workspaces' ? allowedSubWsIds : [];
+      mod.allowedUserIds = access === 'Individual Users' ? allowedUserIds : [];
+    }
+  } else {
+    subWsData.lmsModules.push({
+      id: 'mod_' + Date.now(),
+      title,
+      access,
+      allowedSubWsIds: access === 'Sub-Workspaces' ? allowedSubWsIds : [],
+      allowedUserIds: access === 'Individual Users' ? allowedUserIds : [],
+      resources: []
+    });
+  }
+  closeLmsSectionModal();
   saveSubWsData();
   renderLmsModules();
+  showToast('LMS section saved!');
 }
+
 function deleteLmsModule(modId) {
   if (!confirm('Delete this module and its materials?')) return;
   subWsData.lmsModules = subWsData.lmsModules.filter(m => m.id !== modId);
   saveSubWsData();
   renderLmsModules();
 }
+
 function addLmsResource(modId) {
-  const mod = subWsData.lmsModules.find(m => m.id === modId);
+  lmsAddLinkModId = modId;
+  document.getElementById('lmsLinkTitleInput').value = '';
+  document.getElementById('lmsLinkTypeSel').value = 'pdf';
+  document.getElementById('lmsLinkUrlInput').value = '';
+  document.getElementById('lmsLinkVisibleChk').checked = true;
+  document.getElementById('lmsAddLinkModal').classList.add('open');
+}
+
+function closeLmsAddLinkModal() {
+  document.getElementById('lmsAddLinkModal').classList.remove('open');
+  lmsAddLinkModId = null;
+}
+
+function saveLmsAddLink() {
+  const mod = subWsData.lmsModules.find(m => m.id === lmsAddLinkModId);
   if (!mod) return;
-  const title = prompt('Material title (e.g. Day 1 Slides PDF):');
-  if (!title || !title.trim()) return;
-  const type = prompt('Type (pdf / video / link):', 'pdf') || 'link';
-  const url = prompt('URL (Google Drive, YouTube, or direct link):');
-  if (!url || !url.trim()) return;
+  const title = (document.getElementById('lmsLinkTitleInput').value || '').trim();
+  const type = document.getElementById('lmsLinkTypeSel').value;
+  const url = (document.getElementById('lmsLinkUrlInput').value || '').trim();
+  const visible = document.getElementById('lmsLinkVisibleChk').checked;
+  if (!title || !url) { alert('Please enter both Title and URL.'); return; }
   mod.resources = mod.resources || [];
-  mod.resources.push({ id: 'res_' + Date.now(), title: title.trim(), type: type.trim().toLowerCase(), url: url.trim() });
+  mod.resources.push({ id: 'res_' + Date.now(), title, type, url, visible });
+  closeLmsAddLinkModal();
   saveSubWsData();
   renderLmsModules();
+  showToast('Material added!');
 }
 function deleteLmsResource(modId, resId) {
   const mod = subWsData.lmsModules.find(m => m.id === modId);
