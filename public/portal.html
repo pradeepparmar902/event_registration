@@ -564,7 +564,21 @@
       document.getElementById('loginCard').style.display = 'block';
     }
 
+    function isScheduledLocked(activateAt) {
+      if (!activateAt) return false;
+      const ts = new Date(activateAt).getTime();
+      return !isNaN(ts) && ts > Date.now();
+    }
+
+    function formatUnlockTime(activateAt) {
+      if (!activateAt) return '';
+      const d = new Date(activateAt);
+      if (isNaN(d.getTime())) return '';
+      return d.toLocaleString(undefined, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    }
+
     function canAccessModule(mod) {
+      if (isScheduledLocked(mod && mod.activateAt)) return false;
       const acc = mod.access || 'All Registered';
       const st = (currentReg && currentReg.status) || 'Pending';
       if (acc === 'All Registered' || acc === 'Sub-Workspaces') return true;
@@ -607,6 +621,7 @@
       }
 
       gridWrap.innerHTML = `<div class="course-grid">${mods.map(m => {
+        const schedLocked = isScheduledLocked(m.activateAt);
         const unlocked = canAccessModule(m);
         const resources = (m.resources || []).filter(r => r.visible !== false && r.type !== 'separator');
         const total = resources.length;
@@ -617,7 +632,7 @@
         return `<div class="course-card ${unlocked ? '' : 'locked'}" onclick="${unlocked ? `openCourse('${esc(m.id)}')` : ''}">
           <div class="course-banner">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-              <span class="course-banner-tag">${unlocked ? '• MODULE' : '🔒 LOCKED'}</span>
+              <span class="course-banner-tag">${unlocked ? '• MODULE' : (schedLocked ? '⏰ SCHEDULED' : '🔒 LOCKED')}</span>
               ${isCompleted ? '<span class="pill green">✅ Completed</span>' : (unlocked ? `<span class="course-banner-tag">${done}/${total}</span>` : '')}
             </div>
             <h3>${esc(m.title)}</h3>
@@ -630,9 +645,9 @@
               </div>
               <div class="prog-track"><div class="prog-fill" style="width:${pct}%;"></div></div>
             </div>
-            <div style="display:flex; justify-content:space-between; align-items:center; padding-top:4px;">
-              <span class="pill ${unlocked ? 'green' : 'amber'}">${unlocked ? 'Unlocked' : esc(m.access)}</span>
-              <span style="font-size:0.82rem; font-weight:600; color:var(--primary);">${unlocked ? 'Open Course →' : 'Locked'}</span>
+            <div style="display:flex; justify-content:space-between; align-items:center; padding-top:4px; gap:6px; flex-wrap:wrap;">
+              <span class="pill ${unlocked ? 'green' : 'amber'}">${unlocked ? 'Unlocked' : (schedLocked ? `🔒 Unlocks ${esc(formatUnlockTime(m.activateAt))}` : esc(m.access))}</span>
+              <span style="font-size:0.82rem; font-weight:600; color:var(--primary);">${unlocked ? 'Open Course →' : (schedLocked ? 'Coming Soon' : 'Locked')}</span>
             </div>
           </div>
         </div>`;
@@ -640,12 +655,14 @@
     }
 
     function openCourse(modId) {
-      activeModId = modId;
-      activeSeekSec = 0;
       const mods = Array.isArray(eventData.lmsModules) ? eventData.lmsModules : [];
       const mod = mods.find(m => m.id === modId);
-      const resources = mod ? (mod.resources || []).filter(r => r.visible !== false && r.type !== 'separator') : [];
-      activeResId = resources.length ? resources[0].id : null;
+      if (!mod || !canAccessModule(mod)) return;
+      activeModId = modId;
+      activeSeekSec = 0;
+      const resources = (mod.resources || []).filter(r => r.visible !== false && r.type !== 'separator');
+      const firstUnlocked = resources.find(r => !isScheduledLocked(r.activateAt));
+      activeResId = firstUnlocked ? firstUnlocked.id : (resources.length ? resources[0].id : null);
       renderCoursePlayer();
     }
 
@@ -755,6 +772,7 @@
       const pct = total ? Math.round((done / total) * 100) : 0;
       const isCompleted = total > 0 && done === total;
       const cur = isCertSelected ? null : (resources.find(r => r.id === activeResId) || resources[0] || null);
+      const isCurLocked = !!(cur && isScheduledLocked(cur.activateAt));
       renderCertBanner();
 
       wrap.innerHTML = `
@@ -790,7 +808,25 @@
                       <p style="font-size:0.88rem; color:#334155; margin:0 0 18px;">You have completed all ${overall.total} course lessons. Your personalized PDF Certificate is ready to download.</p>
                       <button type="button" class="btn" style="background:linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%); padding:12px 22px; font-size:0.95rem;" onclick="downloadCertificatePdf(this)">⬇ Download Certificate (PDF)</button>
                     </div>
-                  ` : `
+                  ` : isCurLocked ? `
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                <div>
+                  <span class="pill amber" style="margin-right:6px;">⏰ SCHEDULED</span>
+                  <strong style="font-size:1rem;">${esc(cur.title)}</strong>
+                </div>
+              </div>
+              <div class="player-viewport" id="playerViewport" style="background:#0f172a; padding:28px;">
+                <div style="text-align:center; color:#cbd5e1; max-width:440px;">
+                  <div style="font-size:2.4rem; margin-bottom:10px;">⏰</div>
+                  <div style="font-weight:700; font-size:1.05rem; color:#fff; margin-bottom:8px;">Lesson Scheduled</div>
+                  <div style="font-size:0.88rem; line-height:1.5;">This lesson will automatically unlock on<br><strong style="color:#fde68a;">${esc(formatUnlockTime(cur.activateAt))}</strong>.</div>
+                </div>
+              </div>
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding-top:4px;">
+                <button type="button" class="btn btn-outline" style="padding:6px 12px; font-size:0.8rem;" onclick="stepLesson(-1)">← Previous</button>
+                <button type="button" class="btn" style="padding:6px 14px; font-size:0.8rem;" onclick="stepLesson(1)">Next Material →</button>
+              </div>
+              ` : `
                     <div style="text-align:center; color:#cbd5e1; max-width:420px;">
                       <div style="font-size:2.4rem; margin-bottom:10px;">🔒</div>
                       <div style="font-weight:700; font-size:1rem; color:#fff; margin-bottom:8px;">Certificate Locked</div>
@@ -802,6 +838,24 @@
                   <button type="button" class="btn btn-outline" style="padding:6px 12px; font-size:0.8rem;" onclick="selectLesson('${resources.length ? esc(resources[resources.length - 1].id) : ''}')">← Back to Last Lesson</button>
                   <span></span>
                 </div>
+              ` : isCurLocked ? `
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                <div>
+                  <span class="pill amber" style="margin-right:6px;">⏰ SCHEDULED</span>
+                  <strong style="font-size:1rem;">${esc(cur.title)}</strong>
+                </div>
+              </div>
+              <div class="player-viewport" id="playerViewport" style="background:#0f172a; padding:28px;">
+                <div style="text-align:center; color:#cbd5e1; max-width:440px;">
+                  <div style="font-size:2.4rem; margin-bottom:10px;">⏰</div>
+                  <div style="font-weight:700; font-size:1.05rem; color:#fff; margin-bottom:8px;">Lesson Scheduled</div>
+                  <div style="font-size:0.88rem; line-height:1.5;">This lesson will automatically unlock on<br><strong style="color:#fde68a;">${esc(formatUnlockTime(cur.activateAt))}</strong>.</div>
+                </div>
+              </div>
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding-top:4px;">
+                <button type="button" class="btn btn-outline" style="padding:6px 12px; font-size:0.8rem;" onclick="stepLesson(-1)">← Previous</button>
+                <button type="button" class="btn" style="padding:6px 14px; font-size:0.8rem;" onclick="stepLesson(1)">Next Material →</button>
+              </div>
               ` : `
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                 <div>
@@ -843,7 +897,7 @@
             </aside>
           </div>
         </div>`;
-      if (cur) {
+      if (cur && !isCurLocked) {
         renderBookmarksListOnly(mod.id, cur);
         const ytId = extractYtId(cur.url);
         if (ytId) initYouTubePlayer(ytId, activeSeekSec);
@@ -1074,12 +1128,16 @@
           lessonNum++;
           const isAct = cur && cur.id === r.id;
           const isDone = !!viewedMap[getLessonKey(mod.id, r.id)];
-          return `<div class="lesson-row ${isAct ? 'active' : ''}" onclick="selectLesson('${esc(r.id)}')">
+          const rLocked = isScheduledLocked(r.activateAt);
+          return `<div class="lesson-row ${isAct ? 'active' : ''}" onclick="selectLesson('${esc(r.id)}')" style="${rLocked ? 'opacity:0.75;' : ''}">
             <div style="min-width:0;">
               <div style="font-size:0.84rem; font-weight:${isAct ? '700' : '500'}; color:var(--ink);">${lessonNum}. ${esc(r.title)}</div>
-              <div style="font-size:0.72rem; color:var(--muted); margin-top:2px;">${esc((r.type || 'link').toUpperCase())}</div>
+              <div style="font-size:0.72rem; color:${rLocked ? '#b45309' : 'var(--muted)'}; margin-top:2px;">${rLocked ? `⏰ Unlocks ${esc(formatUnlockTime(r.activateAt))}` : esc((r.type || 'link').toUpperCase())}</div>
             </div>
-            <span class="lesson-check ${isDone ? 'done' : ''}" onclick="event.stopPropagation(); toggleResourceCompleted('${esc(mod.id)}','${esc(r.id)}')" title="${isDone ? 'Completed (click to unmark)' : 'Click to mark completed'}">✓</span>
+            ${rLocked
+              ? `<span class="lesson-check" style="border-color:#fde68a; background:#fef3c7; color:#92400e; cursor:default;" title="Scheduled">🔒</span>`
+              : `<span class="lesson-check ${isDone ? 'done' : ''}" onclick="event.stopPropagation(); toggleResourceCompleted('${esc(mod.id)}','${esc(r.id)}')" title="${isDone ? 'Completed (click to unmark)' : 'Click to mark completed'}">✓</span>`
+            }
           </div>`;
         }).join('');
 

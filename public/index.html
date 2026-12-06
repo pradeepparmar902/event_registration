@@ -959,6 +959,13 @@
           <option value="Individual Users">Specific Individual Users</option>
         </select>
       </div>
+      <div>
+        <label class="field-label">⏰ Schedule Activation Date &amp; Time (Optional — leave blank for immediate)</label>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <input type="datetime-local" id="lmsSecActivateInp" style="flex:1;">
+          <button type="button" class="btn btn-ghost" style="padding:6px 10px; font-size:0.76rem;" onclick="document.getElementById('lmsSecActivateInp').value=''">Clear</button>
+        </div>
+      </div>
       <div id="lmsSecSubWsBox" style="display:none; padding:10px 12px; background:var(--paper); border:1px solid var(--line); border-radius:8px;">
         <div style="font-size:0.8rem; font-weight:600; margin-bottom:6px;">Select Sub-Workspaces (Sub-Verticals):</div>
         <div id="lmsSecSubWsList" style="display:flex; flex-direction:column; gap:6px; max-height:160px; overflow-y:auto;"></div>
@@ -1042,6 +1049,31 @@
     <div class="ws-modal-foot">
       <button type="button" class="btn btn-ghost" onclick="closeLmsAddLinkModal()">Cancel</button>
       <button type="button" class="btn" onclick="saveLmsAddLink()">💾 Add to Section</button>
+    </div>
+  </div>
+</div>
+
+<!-- LMS Schedule Lesson Modal -->
+<div class="ws-modal-backdrop" id="lmsResScheduleModal">
+  <div class="ws-modal" style="max-width:440px; border-top-color:#d97706;">
+    <div class="ws-modal-head">
+      <h3>⏰ Schedule Lesson Activation</h3>
+      <button type="button" class="ws-icon-btn" style="font-size:1.1rem;" onclick="closeResScheduleModal()">✕</button>
+    </div>
+    <div class="ws-modal-body">
+      <div id="lmsResSchedTitle" style="font-weight:700; font-size:0.9rem; color:var(--ink);"></div>
+      <div class="studio-muted" style="font-size:0.8rem;">Choose the date and time when this lesson/material becomes visible &amp; unlocked for students in this Sub-Workspace.</div>
+      <div>
+        <label class="field-label">Activation Date &amp; Time</label>
+        <input type="datetime-local" id="lmsResSchedInp">
+      </div>
+    </div>
+    <div class="ws-modal-foot" style="justify-content:space-between;">
+      <button type="button" class="btn btn-ghost" style="color:#dc2626;" onclick="saveResSchedule(true)">Clear Schedule</button>
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="btn btn-ghost" onclick="closeResScheduleModal()">Cancel</button>
+        <button type="button" class="btn" style="background:#d97706;" onclick="saveResSchedule(false)">Save Schedule</button>
+      </div>
     </div>
   </div>
 </div>
@@ -2798,6 +2830,7 @@ async function saveSubWsData() {
         id: m.id,
         title: m.title,
         access: m.access || 'All Registered',
+        activateAt: m.activateAt || '',
         allowedSubWsIds: m.allowedSubWsIds || [],
         allowedUserIds: m.allowedUserIds || [],
         resources: (m.resources || []).filter(r => r.visible !== false && !isMasterItemHidden(r.fileId, r.url))
@@ -3768,12 +3801,14 @@ function renderLmsModules() {
     } else if (accessLabel === 'Individual Users' && Array.isArray(mod.allowedUserIds)) {
       accessLabel = `Individual Users (${mod.allowedUserIds.length})`;
     }
+    const modSched = mod.activateAt ? formatSchedulePill(mod.activateAt) : '';
     return `
     <div class="lms-mod">
       <div class="lms-mod-head">
         <div>
           <strong>${escapeHtml(mod.title)}</strong>
           <span class="badge-pill blue" style="margin-left:6px;">${escapeHtml(accessLabel)}</span>
+          ${modSched}
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           <button type="button" class="ws-add-btn" onclick="addLmsSeparator('${escapeHtml(mod.id)}')">+ Separator</button>
@@ -3805,6 +3840,8 @@ function renderLmsModules() {
         const moveOpts = subWsData.lmsModules.map(m =>
           `<option value="${escapeHtml(m.id)}" ${m.id === mod.id ? 'selected' : ''}>${escapeHtml(m.title)}</option>`
         ).join('');
+        const resSchedLabel = r.activateAt ? formatScheduleShort(r.activateAt) : '';
+        const resSchedFuture = r.activateAt && new Date(r.activateAt).getTime() > Date.now();
         return `<div class="lms-res-row" style="align-items:center; flex-wrap:wrap; gap:8px; ${isVis ? '' : 'opacity:0.55;'}">
           <div style="display:flex; align-items:center; gap:10px; min-width:180px; flex:1;">
             ${isImg ? `<img src="${escapeHtml(thumbUrl)}" alt="${escapeHtml(r.title)}" onclick="previewLmsItem('${escapeHtml(r.url)}','${escapeHtml(r.title)}','${escapeHtml(r.type || 'image')}')" style="width:42px; height:42px; object-fit:cover; border-radius:6px; border:1px solid var(--line); flex-shrink:0; cursor:pointer;">` : ''}
@@ -3812,6 +3849,7 @@ function renderLmsModules() {
               <span class="badge-pill" style="margin-right:6px;">${escapeHtml((r.type || 'link').toUpperCase())}</span>
               <a href="javascript:void(0)" onclick="previewLmsItem('${escapeHtml(r.url)}','${escapeHtml(r.title)}','${escapeHtml(r.type || 'link')}')" style="color:var(--emerald); font-weight:500; text-decoration:none; word-break:break-all;">${escapeHtml(r.title)}</a>
               ${masterHidden ? '<span class="badge-pill" style="margin-left:6px; background:#fee2e2; color:#991b1b;">🙈 Hidden at Master</span>' : ''}
+              ${resSchedLabel ? `<span class="badge-pill" style="margin-left:6px; background:${resSchedFuture ? '#fef3c7' : '#dcfce7'}; color:${resSchedFuture ? '#92400e' : '#166534'};">⏰ ${escapeHtml(resSchedLabel)}</span>` : ''}
             </div>
           </div>
           <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
@@ -3820,6 +3858,9 @@ function renderLmsModules() {
             <select title="Move to LMS Section" onchange="moveLmsResource('${escapeHtml(mod.id)}','${escapeHtml(r.id)}',this.value)" style="width:auto; padding:4px 6px; font-size:0.76rem;">
               ${moveOpts}
             </select>
+            <button type="button" class="btn btn-ghost" style="padding:4px 8px; font-size:0.74rem; ${r.activateAt ? 'border-color:#d97706; color:#b45309; background:#fffbeb;' : ''}" onclick="openResScheduleModal('${escapeHtml(mod.id)}','${escapeHtml(r.id)}')" title="Schedule activation date &amp; time">
+              ${r.activateAt ? '⏰ Scheduled' : '⏰ Schedule'}
+            </button>
             <button type="button" class="btn ${r.allowDownload ? '' : 'btn-ghost'}" style="padding:4px 8px; font-size:0.74rem; ${r.allowDownload ? 'background:#0284c7;' : ''}" onclick="toggleLmsResourceDownload('${escapeHtml(mod.id)}','${escapeHtml(r.id)}')" title="Allow users to download or restrict to View Only">
               ${r.allowDownload ? '⬇ Downloadable' : '🔒 View Only'}
             </button>
@@ -3859,6 +3900,7 @@ async function openLmsSectionModal(modId) {
   document.getElementById('lmsSectionModalTitle').textContent = mod ? '⚙ Edit LMS Section & Access' : '📚 Create LMS Section';
   document.getElementById('lmsSecTitleInput').value = mod ? (mod.title || '') : '';
   document.getElementById('lmsSecAccessSel').value = mod ? (mod.access || 'All Registered') : 'All Registered';
+  document.getElementById('lmsSecActivateInp').value = mod && mod.activateAt ? toLocalDatetimeInput(mod.activateAt) : '';
 
   // Render Sub-Workspaces checkboxes for current workspace
   const ws = workspaces.find(w => w.id === activeWsId);
@@ -3942,6 +3984,8 @@ function saveLmsSection() {
   const title = (document.getElementById('lmsSecTitleInput').value || '').trim();
   if (!title) { alert('Please enter a section title.'); return; }
   const access = document.getElementById('lmsSecAccessSel').value;
+  const actVal = (document.getElementById('lmsSecActivateInp')?.value || '').trim();
+  const activateAt = actVal ? new Date(actVal).toISOString() : '';
   const allowedSubWsIds = Array.from(document.querySelectorAll('.lms-sec-sub-cb:checked')).map(c => c.value);
   const allowedUserIds = Array.from(window._lmsTempAllowedUsers || []);
 
@@ -3959,6 +4003,7 @@ function saveLmsSection() {
     if (mod) {
       mod.title = title;
       mod.access = access;
+      mod.activateAt = activateAt;
       mod.allowedSubWsIds = access === 'Sub-Workspaces' ? allowedSubWsIds : [];
       mod.allowedUserIds = access === 'Individual Users' ? allowedUserIds : [];
     }
@@ -3967,6 +4012,7 @@ function saveLmsSection() {
       id: 'mod_' + Date.now(),
       title,
       access,
+      activateAt,
       allowedSubWsIds: access === 'Sub-Workspaces' ? allowedSubWsIds : [],
       allowedUserIds: access === 'Individual Users' ? allowedUserIds : [],
       resources: []
@@ -3976,6 +4022,64 @@ function saveLmsSection() {
   saveSubWsData();
   renderLmsModules();
   showToast('LMS section saved!');
+}
+
+function toLocalDatetimeInput(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function formatScheduleShort(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  return d.toLocaleString(undefined, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+function formatSchedulePill(iso) {
+  const lbl = formatScheduleShort(iso);
+  if (!lbl) return '';
+  const isFuture = new Date(iso).getTime() > Date.now();
+  return `<span class="badge-pill" style="margin-left:6px; background:${isFuture ? '#fef3c7' : '#dcfce7'}; color:${isFuture ? '#92400e' : '#166534'};">${isFuture ? '⏰ Activates' : '✅ Active since'} ${escapeHtml(lbl)}</span>`;
+}
+
+let schedModId = null;
+let schedResId = null;
+function openResScheduleModal(modId, resId) {
+  schedModId = modId;
+  schedResId = resId;
+  const mod = (subWsData.lmsModules || []).find(m => m.id === modId);
+  const res = mod && (mod.resources || []).find(r => r.id === resId);
+  if (!res) return;
+  document.getElementById('lmsResSchedTitle').textContent = res.title || 'Lesson';
+  document.getElementById('lmsResSchedInp').value = res.activateAt ? toLocalDatetimeInput(res.activateAt) : '';
+  document.getElementById('lmsResScheduleModal').classList.add('open');
+}
+
+function closeResScheduleModal() {
+  document.getElementById('lmsResScheduleModal').classList.remove('open');
+  schedModId = null;
+  schedResId = null;
+}
+
+function saveResSchedule(clear) {
+  const mod = (subWsData.lmsModules || []).find(m => m.id === schedModId);
+  const res = mod && (mod.resources || []).find(r => r.id === schedResId);
+  if (!res) { closeResScheduleModal(); return; }
+  if (clear) {
+    res.activateAt = '';
+  } else {
+    const val = (document.getElementById('lmsResSchedInp')?.value || '').trim();
+    if (!val) { alert('Please pick an activation date & time or click Clear Schedule.'); return; }
+    res.activateAt = new Date(val).toISOString();
+  }
+  closeResScheduleModal();
+  saveSubWsData();
+  renderLmsModules();
+  showToast(clear ? 'Lesson schedule cleared!' : 'Lesson schedule saved!');
 }
 
 let lmsSepTargetModId = null;
