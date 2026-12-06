@@ -3811,6 +3811,7 @@ function renderLmsModules() {
           ${modSched}
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="ws-add-btn" style="${mod.activateAt ? 'border-color:#d97706; color:#b45309; background:#fffbeb;' : ''}" onclick="openSectionScheduleModal('${escapeHtml(mod.id)}')" title="Schedule activation date &amp; time for this entire section">${mod.activateAt ? '⏰ Scheduled' : '⏰ Schedule'}</button>
           <button type="button" class="ws-add-btn" onclick="addLmsSeparator('${escapeHtml(mod.id)}')">+ Separator</button>
           <button type="button" class="ws-add-btn" onclick="addLmsResource('${escapeHtml(mod.id)}')">+ Add Link</button>
           <button type="button" class="ws-icon-btn" onclick="openLmsSectionModal('${escapeHtml(mod.id)}')" title="Edit Section &amp; Access">⚙</button>
@@ -4048,6 +4049,16 @@ function formatSchedulePill(iso) {
 
 let schedModId = null;
 let schedResId = null;
+function openSectionScheduleModal(modId) {
+  schedModId = modId;
+  schedResId = null;
+  const mod = (subWsData.lmsModules || []).find(m => m.id === modId);
+  if (!mod) return;
+  document.getElementById('lmsResSchedTitle').textContent = `Section: ${mod.title || 'Module'} (applies to entire section)`;
+  document.getElementById('lmsResSchedInp').value = mod.activateAt ? toLocalDatetimeInput(mod.activateAt) : '';
+  document.getElementById('lmsResScheduleModal').classList.add('open');
+}
+
 function openResScheduleModal(modId, resId) {
   schedModId = modId;
   schedResId = resId;
@@ -4067,19 +4078,21 @@ function closeResScheduleModal() {
 
 function saveResSchedule(clear) {
   const mod = (subWsData.lmsModules || []).find(m => m.id === schedModId);
-  const res = mod && (mod.resources || []).find(r => r.id === schedResId);
-  if (!res) { closeResScheduleModal(); return; }
+  if (!mod) { closeResScheduleModal(); return; }
+  const target = schedResId ? (mod.resources || []).find(r => r.id === schedResId) : mod;
+  if (!target) { closeResScheduleModal(); return; }
   if (clear) {
-    res.activateAt = '';
+    target.activateAt = '';
   } else {
     const val = (document.getElementById('lmsResSchedInp')?.value || '').trim();
     if (!val) { alert('Please pick an activation date & time or click Clear Schedule.'); return; }
-    res.activateAt = new Date(val).toISOString();
+    target.activateAt = new Date(val).toISOString();
   }
+  const isSection = !schedResId;
   closeResScheduleModal();
   saveSubWsData();
   renderLmsModules();
-  showToast(clear ? 'Lesson schedule cleared!' : 'Lesson schedule saved!');
+  showToast(clear ? (isSection ? 'Section schedule cleared!' : 'Lesson schedule cleared!') : (isSection ? 'Section schedule saved!' : 'Lesson schedule saved!'));
 }
 
 let lmsSepTargetModId = null;
