@@ -802,6 +802,7 @@
           <div class="studio-muted" id="lmsContextBanner">Viewing: <strong>General</strong></div>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <button type="button" class="btn btn-outline" onclick="openCloneLmsModal()" style="border-color:#0d9488; color:#0f766e;">📋 Clone LMS</button>
           <button type="button" class="btn btn-outline" onclick="openBrandingModal()" style="border-color:#0284c7; color:#0284c7;">🏷 Branding</button>
           <button type="button" class="btn btn-outline" onclick="openCertSettingsModal()" style="border-color:#7c3aed; color:#7c3aed;">🎓 Certificate</button>
           <button type="button" class="btn btn-outline" onclick="openUserLmsPreview()" style="border-color:#059669; color:#059669;">👁 Preview User LMS</button>
@@ -1049,6 +1050,74 @@
     <div class="ws-modal-foot">
       <button type="button" class="btn btn-ghost" onclick="closeLmsAddLinkModal()">Cancel</button>
       <button type="button" class="btn" onclick="saveLmsAddLink()">💾 Add to Section</button>
+    </div>
+  </div>
+</div>
+
+<!-- Clone Sub-Workspace Modal -->
+<div class="ws-modal-backdrop" id="cloneSubWsModal">
+  <div class="ws-modal" style="max-width:480px; border-top-color:#4f46e5;">
+    <div class="ws-modal-head">
+      <h3>📋 Clone / Duplicate Sub-Workspace</h3>
+      <button type="button" class="ws-icon-btn" style="font-size:1.1rem;" onclick="document.getElementById('cloneSubWsModal').classList.remove('open')">✕</button>
+    </div>
+    <div class="ws-modal-body">
+      <div class="studio-muted" style="font-size:0.82rem;">Source Sub-Workspace: <strong id="cloneSubWsSrcName"></strong></div>
+      <div>
+        <label class="field-label">New Sub-Workspace Name</label>
+        <input type="text" id="cloneSubWsNewName" placeholder="e.g. Batch 2">
+      </div>
+      <div style="display:flex; flex-direction:column; gap:8px; padding:10px 12px; background:var(--paper); border:1px solid var(--line); border-radius:8px;">
+        <label style="display:flex; align-items:center; gap:8px; font-size:0.84rem; cursor:pointer;">
+          <input type="checkbox" id="cloneSubWsIncForms" checked> Copy Registration Forms &amp; Templates (as fresh unpublished drafts)
+        </label>
+        <label style="display:flex; align-items:center; gap:8px; font-size:0.84rem; cursor:pointer;">
+          <input type="checkbox" id="cloneSubWsIncLms" checked> Copy LMS Sections, Lessons, Certificate &amp; Branding
+        </label>
+        <label style="display:flex; align-items:center; gap:8px; font-size:0.84rem; cursor:pointer;">
+          <input type="checkbox" id="cloneSubWsIncTpl" checked> Copy WhatsApp Message Templates &amp; Notices
+        </label>
+      </div>
+    </div>
+    <div class="ws-modal-foot">
+      <button type="button" class="btn btn-ghost" onclick="document.getElementById('cloneSubWsModal').classList.remove('open')">Cancel</button>
+      <button type="button" class="btn" onclick="executeCloneSubWs()">📋 Clone Sub-Workspace</button>
+    </div>
+  </div>
+</div>
+
+<!-- Clone LMS & Attach to Sub-Workspace Modal -->
+<div class="ws-modal-backdrop" id="cloneLmsModal">
+  <div class="ws-modal" style="max-width:500px; border-top-color:#0d9488;">
+    <div class="ws-modal-head">
+      <h3>📋 Clone LMS &amp; Attach to Sub-Workspace</h3>
+      <button type="button" class="ws-icon-btn" style="font-size:1.1rem;" onclick="document.getElementById('cloneLmsModal').classList.remove('open')">✕</button>
+    </div>
+    <div class="ws-modal-body">
+      <div class="studio-muted" style="font-size:0.82rem;">Source LMS: <strong id="cloneLmsSrcInfo"></strong></div>
+      <div>
+        <label class="field-label">Attach Cloned LMS to Target Sub-Workspace</label>
+        <select id="cloneLmsTargetSel"></select>
+      </div>
+      <div>
+        <label class="field-label">How to Attach</label>
+        <select id="cloneLmsModeSel">
+          <option value="append">Append cloned sections after target's existing LMS</option>
+          <option value="replace">Replace target's LMS sections with cloned LMS</option>
+        </select>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:8px; padding:10px 12px; background:var(--paper); border:1px solid var(--line); border-radius:8px;">
+        <label style="display:flex; align-items:center; gap:8px; font-size:0.84rem; cursor:pointer;">
+          <input type="checkbox" id="cloneLmsIncCert" checked> Also copy Certificate Settings
+        </label>
+        <label style="display:flex; align-items:center; gap:8px; font-size:0.84rem; cursor:pointer;">
+          <input type="checkbox" id="cloneLmsIncBrand" checked> Also copy Trainer / Company Branding
+        </label>
+      </div>
+    </div>
+    <div class="ws-modal-foot">
+      <button type="button" class="btn btn-ghost" onclick="document.getElementById('cloneLmsModal').classList.remove('open')">Cancel</button>
+      <button type="button" class="btn" style="background:#0d9488;" onclick="executeCloneLms()">📋 Clone &amp; Attach LMS</button>
     </div>
   </div>
 </div>
@@ -1782,6 +1851,7 @@ function renderWorkspaceSelect() {
     item.innerHTML = `
       <span class="ws-name" title="${escapeHtml(sub.name)}">↳ ${escapeHtml(sub.name)}</span>
       <div class="ws-item-actions">
+        <button type="button" class="ws-icon-btn" title="Clone / Duplicate Sub-Workspace" onclick="event.stopPropagation(); openCloneSubWsModal('${escapeHtml(sub.id)}')">📋</button>
         <button type="button" class="ws-icon-btn" title="Rename Sub-Workspace" onclick="event.stopPropagation(); renameSubWorkspace('${escapeHtml(sub.id)}')">✏</button>
       </div>
     `;
@@ -4093,6 +4163,271 @@ function saveResSchedule(clear) {
   saveSubWsData();
   renderLmsModules();
   showToast(clear ? (isSection ? 'Section schedule cleared!' : 'Lesson schedule cleared!') : (isSection ? 'Section schedule saved!' : 'Lesson schedule saved!'));
+}
+
+function getKeysForSubWs(wsId, subId) {
+  const ws = workspaces.find(w => w.id === wsId) || workspaces[0];
+  const isMainSub = ws && ws.subWorkspaces && ws.subWorkspaces[0] && subId === ws.subWorkspaces[0].id && subId === 'main';
+  if (isMainSub) {
+    return {
+      storeKey: wsId === 'default' ? 'eventFormBuilderStore' : ('eventFormBuilderStore_' + wsId),
+      fsKey: wsId === 'default' ? 'default' : wsId
+    };
+  }
+  const composite = `${wsId}__${subId}`;
+  return {
+    storeKey: 'eventFormBuilderStore_' + composite,
+    fsKey: composite
+  };
+}
+
+function cloneLmsModulesWithFreshIds(modules) {
+  const stamp = Date.now();
+  return (modules || []).map((m, mIdx) => ({
+    ...JSON.parse(JSON.stringify(m)),
+    id: `mod_${stamp}_${mIdx}_${Math.random().toString(36).slice(2, 6)}`,
+    resources: (m.resources || []).map((r, rIdx) => ({
+      ...JSON.parse(JSON.stringify(r)),
+      id: `res_${stamp}_${mIdx}_${rIdx}_${Math.random().toString(36).slice(2, 6)}`
+    }))
+  }));
+}
+
+function grantMasterAccessForModules(ws, subId, modules) {
+  if (!ws || !Array.isArray(ws.masterLmsItems) || !subId) return;
+  const neededFiles = new Set();
+  const neededUrls = new Set();
+  (modules || []).forEach(m => (m.resources || []).forEach(r => {
+    if (r.fileId) neededFiles.add(r.fileId);
+    if (r.url) neededUrls.add(r.url);
+  }));
+  ws.masterLmsItems.forEach(item => {
+    if ((item.fileId && neededFiles.has(item.fileId)) || (item.url && neededUrls.has(item.url))) {
+      const set = new Set(Array.isArray(item.allowedSubWsIds) ? item.allowedSubWsIds : []);
+      set.add(subId);
+      item.allowedSubWsIds = Array.from(set);
+    }
+  });
+}
+
+async function readSubWsDataByKey(fsKey) {
+  const def = defaultSubWsData();
+  try {
+    const raw = localStorage.getItem('subws_data_' + fsKey);
+    if (raw) {
+      const p = JSON.parse(raw);
+      return { ...def, ...p, certConfig: p.certConfig ? { ...def.certConfig, ...p.certConfig } : def.certConfig, brandConfig: p.brandConfig ? { ...def.brandConfig, ...p.brandConfig } : def.brandConfig };
+    }
+  } catch (e) {}
+  if (currentUser && window.db) {
+    try {
+      const snap = await window.db.collection('users').doc(currentUser.uid).get();
+      const raw = snap.exists && snap.data()[`subwsdata_${fsKey}`];
+      if (raw) {
+        const p = JSON.parse(raw);
+        return { ...def, ...p, certConfig: p.certConfig ? { ...def.certConfig, ...p.certConfig } : def.certConfig, brandConfig: p.brandConfig ? { ...def.brandConfig, ...p.brandConfig } : def.brandConfig };
+      }
+    } catch (e) {}
+  }
+  return def;
+}
+
+let cloningSrcSubId = null;
+function openCloneSubWsModal(srcSubId) {
+  const ws = workspaces.find(w => w.id === activeWsId);
+  const src = ws && (ws.subWorkspaces || []).find(s => s.id === srcSubId);
+  if (!src) return;
+  cloningSrcSubId = srcSubId;
+  document.getElementById('cloneSubWsSrcName').textContent = src.name;
+  document.getElementById('cloneSubWsNewName').value = `${src.name} (Copy)`;
+  document.getElementById('cloneSubWsIncForms').checked = true;
+  document.getElementById('cloneSubWsIncLms').checked = true;
+  document.getElementById('cloneSubWsIncTpl').checked = true;
+  document.getElementById('cloneSubWsModal').classList.add('open');
+}
+
+async function executeCloneSubWs() {
+  const ws = workspaces.find(w => w.id === activeWsId);
+  const srcSub = ws && (ws.subWorkspaces || []).find(s => s.id === cloningSrcSubId);
+  if (!ws || !srcSub) return;
+  const newName = (document.getElementById('cloneSubWsNewName')?.value || '').trim();
+  if (!newName) { alert('Please enter a name for the cloned sub-workspace.'); return; }
+
+  const incForms = document.getElementById('cloneSubWsIncForms').checked;
+  const incLms = document.getElementById('cloneSubWsIncLms').checked;
+  const incTpl = document.getElementById('cloneSubWsIncTpl').checked;
+
+  const newSubId = 'sub_' + Date.now();
+  ws.subWorkspaces.push({ id: newSubId, name: newName });
+
+  const srcKeys = getKeysForSubWs(ws.id, cloningSrcSubId);
+  const dstKeys = getKeysForSubWs(ws.id, newSubId);
+
+  // 1. Clone store (forms) as fresh unpublished drafts
+  let newStore = { events: {}, order: [], activeId: null };
+  if (incForms) {
+    try {
+      const rawStore = localStorage.getItem(srcKeys.storeKey);
+      if (rawStore) {
+        const parsed = JSON.parse(rawStore);
+        const idMap = {};
+        (parsed.order || []).forEach((oldId, i) => {
+          const ev = parsed.events && parsed.events[oldId];
+          if (!ev) return;
+          const freshId = uid() + i;
+          idMap[oldId] = freshId;
+          newStore.events[freshId] = {
+            ...JSON.parse(JSON.stringify(ev)),
+            id: freshId,
+            generated: false,
+            slug: ''
+          };
+          newStore.order.push(freshId);
+        });
+        newStore.activeId = (parsed.activeId && idMap[parsed.activeId]) || newStore.order[0] || null;
+      }
+    } catch (e) {}
+  }
+  if (!newStore.order.length) {
+    const ev = makeEvent('Untitled event');
+    newStore = { events: { [ev.id]: ev }, order: [ev.id], activeId: ev.id };
+  }
+  try { localStorage.setItem(dstKeys.storeKey, JSON.stringify(newStore)); } catch (e) {}
+
+  // 2. Clone subWsData (LMS, cert, branding, templates, notices)
+  const srcData = cloningSrcSubId === activeSubWsId ? subWsData : await readSubWsDataByKey(srcKeys.fsKey);
+  const dstData = defaultSubWsData();
+  if (incLms) {
+    dstData.lmsModules = cloneLmsModulesWithFreshIds(srcData.lmsModules);
+    dstData.certConfig = JSON.parse(JSON.stringify(srcData.certConfig || defaultCertConfig()));
+    dstData.brandConfig = JSON.parse(JSON.stringify(srcData.brandConfig || defaultBrandConfig()));
+    grantMasterAccessForModules(ws, newSubId, dstData.lmsModules);
+    (ws.masterLmsItems || []).forEach(item => {
+      if (Array.isArray(item.allowedSubWsIds) && item.allowedSubWsIds.includes(cloningSrcSubId)) {
+        if (!item.allowedSubWsIds.includes(newSubId)) item.allowedSubWsIds.push(newSubId);
+      }
+    });
+  }
+  if (incTpl) {
+    dstData.waTemplates = JSON.parse(JSON.stringify(srcData.waTemplates || dstData.waTemplates));
+    dstData.publicNotes = JSON.parse(JSON.stringify(srcData.publicNotes || []));
+  }
+  try { localStorage.setItem('subws_data_' + dstKeys.fsKey, JSON.stringify(dstData)); } catch (e) {}
+
+  if (currentUser && window.db) {
+    try {
+      await window.db.collection('users').doc(currentUser.uid).set({
+        [`subwsdata_${dstKeys.fsKey}`]: JSON.stringify(dstData),
+        [`store_${dstKeys.fsKey}`]: JSON.stringify(newStore)
+      }, { merge: true });
+    } catch (e) {}
+  }
+
+  document.getElementById('cloneSubWsModal').classList.remove('open');
+  activeSubWsId = newSubId;
+  reloadActiveStoreAndUI();
+  showToast(`Cloned "${srcSub.name}" into "${newName}"!`);
+}
+
+function openCloneLmsModal() {
+  const ws = workspaces.find(w => w.id === activeWsId);
+  const subs = (ws && ws.subWorkspaces) || [];
+  const curSub = subs.find(s => s.id === activeSubWsId);
+  const modCount = (subWsData.lmsModules || []).length;
+  const lessonCount = (subWsData.lmsModules || []).reduce((acc, m) => acc + (m.resources || []).filter(r => r.type !== 'separator').length, 0);
+  document.getElementById('cloneLmsSrcInfo').textContent = `${curSub ? curSub.name : 'Current'} (${modCount} section${modCount === 1 ? '' : 's'}, ${lessonCount} lesson${lessonCount === 1 ? '' : 's'})`;
+
+  const sel = document.getElementById('cloneLmsTargetSel');
+  sel.innerHTML = subs.map(s => `<option value="${escapeHtml(s.id)}" ${s.id !== activeSubWsId ? '' : 'data-self="1"'}>${escapeHtml(s.name)}${s.id === activeSubWsId ? ' (Current)' : ''}</option>`).join('');
+  const firstOther = subs.find(s => s.id !== activeSubWsId);
+  if (firstOther) sel.value = firstOther.id;
+
+  document.getElementById('cloneLmsModeSel').value = 'append';
+  document.getElementById('cloneLmsIncCert').checked = true;
+  document.getElementById('cloneLmsIncBrand').checked = true;
+  document.getElementById('cloneLmsModal').classList.add('open');
+}
+
+async function executeCloneLms() {
+  const ws = workspaces.find(w => w.id === activeWsId);
+  if (!ws) return;
+  const targetSubId = document.getElementById('cloneLmsTargetSel').value;
+  if (!targetSubId) { alert('Please select a target sub-workspace.'); return; }
+  const mode = document.getElementById('cloneLmsModeSel').value;
+  const incCert = document.getElementById('cloneLmsIncCert').checked;
+  const incBrand = document.getElementById('cloneLmsIncBrand').checked;
+
+  const clonedModules = cloneLmsModulesWithFreshIds(subWsData.lmsModules || []);
+  if (!clonedModules.length) { alert('Current sub-workspace has no LMS sections to clone.'); return; }
+
+  const dstKeys = getKeysForSubWs(ws.id, targetSubId);
+  const targetData = targetSubId === activeSubWsId ? subWsData : await readSubWsDataByKey(dstKeys.fsKey);
+
+  targetData.lmsModules = mode === 'replace'
+    ? clonedModules
+    : [...(targetData.lmsModules || []), ...clonedModules];
+
+  if (incCert) targetData.certConfig = JSON.parse(JSON.stringify(subWsData.certConfig || defaultCertConfig()));
+  if (incBrand) targetData.brandConfig = JSON.parse(JSON.stringify(subWsData.brandConfig || defaultBrandConfig()));
+
+  grantMasterAccessForModules(ws, targetSubId, clonedModules);
+  try { localStorage.setItem('form_workspaces', JSON.stringify(workspaces)); } catch (e) {}
+  try { localStorage.setItem('subws_data_' + dstKeys.fsKey, JSON.stringify(targetData)); } catch (e) {}
+
+  if (currentUser && window.db) {
+    try {
+      await window.db.collection('users').doc(currentUser.uid).set({
+        [`subwsdata_${dstKeys.fsKey}`]: JSON.stringify(targetData),
+        workspaces_json: JSON.stringify(workspaces)
+      }, { merge: true });
+      await window.db.collection('workspaces').doc(ws.id).set({
+        masterLmsItems: ws.masterLmsItems || []
+      }, { merge: true });
+
+      // Update any live published Student Portal events in the target sub-workspace
+      const targetSub = (ws.subWorkspaces || []).find(s => s.id === targetSubId);
+      let targetStore = targetSubId === activeSubWsId ? store : null;
+      if (!targetStore) {
+        try {
+          const rawSt = localStorage.getItem(dstKeys.storeKey);
+          if (rawSt) targetStore = JSON.parse(rawSt);
+          else {
+            const uSnap = await window.db.collection('users').doc(currentUser.uid).get();
+            const fsSt = uSnap.exists && uSnap.data()[`store_${dstKeys.fsKey}`];
+            if (fsSt) targetStore = JSON.parse(fsSt);
+          }
+        } catch (e) {}
+      }
+      if (targetStore && targetStore.events) {
+        const publicLms = (targetData.lmsModules || []).map(m => ({
+          id: m.id,
+          title: m.title,
+          access: m.access || 'All Registered',
+          activateAt: m.activateAt || '',
+          allowedSubWsIds: m.allowedSubWsIds || [],
+          allowedUserIds: m.allowedUserIds || [],
+          resources: (m.resources || []).filter(r => r.visible !== false)
+        }));
+        const genEvents = Object.values(targetStore.events).filter(e => e && e.generated && e.slug);
+        await Promise.all(genEvents.map(ev =>
+          window.db.collection('events').doc(ev.slug).set({
+            workspaceName: ws.name || '',
+            subWorkspaceName: targetSub ? targetSub.name : '',
+            lmsModules: publicLms,
+            certConfig: targetData.certConfig || defaultCertConfig(),
+            brandConfig: targetData.brandConfig || defaultBrandConfig()
+          }, { merge: true })
+        ));
+      }
+    } catch (e) {}
+  }
+
+  document.getElementById('cloneLmsModal').classList.remove('open');
+  if (targetSubId === activeSubWsId) {
+    renderLmsModules();
+  }
+  const targetSub = (ws.subWorkspaces || []).find(s => s.id === targetSubId);
+  showToast(`LMS cloned & attached to "${targetSub ? targetSub.name : 'target'}"!`);
 }
 
 let lmsSepTargetModId = null;
