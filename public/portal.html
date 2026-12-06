@@ -853,6 +853,9 @@
                 <strong style="font-size:0.86rem;">Course Content</strong>
                 <span class="pill ${isCompleted ? 'green' : ''}">${isCompleted ? '✅ Completed' : `${done}/${total}`}</span>
               </div>
+              <div style="padding:8px 12px; border-bottom:1px solid var(--line); background:#fff;">
+                <input type="text" id="portalLessonSearchInput" placeholder="🔍 Search lessons..." oninput="filterPortalSidebarLessons(this.value)" style="width:100%; padding:6px 10px; font-size:0.78rem; border:1px solid var(--line); border-radius:7px; margin-bottom:0;">
+              </div>
               ${buildSidebarContentHtml(mod, allVisible, cur)}
               ${showCertRow ? `
                 <div class="lesson-row ${isCertSelected ? 'active' : ''}" onclick="selectCertificateRow()" style="background:${isCertSelected ? '#eef2ff' : (certUnlocked ? '#f0fdf4' : '#f8fafc')}; border-top:1px solid #e2e8f0;">
@@ -1098,7 +1101,7 @@
           const isAct = cur && cur.id === r.id;
           const isDone = !!viewedMap[getLessonKey(mod.id, r.id)];
           const rLocked = isScheduledLocked(r.activateAt);
-          return `<div class="lesson-row ${isAct ? 'active' : ''}" ${rLocked ? '' : `onclick="selectLesson('${esc(r.id)}')"`} style="${rLocked ? 'opacity:0.68; cursor:not-allowed;' : ''}">
+          return `<div class="lesson-row ${isAct ? 'active' : ''}" data-lesson-search="${esc((r.title + ' ' + (r.type || '')).toLowerCase())}" ${rLocked ? '' : `onclick="selectLesson('${esc(r.id)}')"`} style="${rLocked ? 'opacity:0.68; cursor:not-allowed;' : ''}">
             <div style="min-width:0;">
               <div style="font-size:0.84rem; font-weight:${isAct ? '700' : '500'}; color:var(--ink);">${lessonNum}. ${esc(r.title)}</div>
               <div style="font-size:0.72rem; color:${rLocked ? '#b45309' : 'var(--muted)'}; margin-top:2px;">${rLocked ? `⏰ Unlocks ${esc(formatUnlockTime(r.activateAt))}` : esc((r.type || 'link').toUpperCase())}</div>
@@ -1117,6 +1120,14 @@
     function toggleSepGroup(sepId) {
       collapsedSeps[sepId] = !collapsedSeps[sepId];
       renderCoursePlayer();
+    }
+
+    function filterPortalSidebarLessons(q) {
+      const term = String(q || '').trim().toLowerCase();
+      document.querySelectorAll('.player-sidebar .lesson-row[data-lesson-search]').forEach(row => {
+        const hay = row.getAttribute('data-lesson-search') || '';
+        row.style.display = (!term || hay.includes(term)) ? '' : 'none';
+      });
     }
 
     function getAttendeeName() {

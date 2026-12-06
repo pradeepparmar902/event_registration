@@ -862,7 +862,8 @@
             <h3 style="margin:0; font-size:0.95rem; justify-content:flex-start;"><span>🌐 Master LMS Content Library — <span id="masterLmsWsName" style="color:var(--emerald);">Workspace</span></span></h3>
             <div class="studio-muted">Sync from Google Drive or add links once, then check which Sub-Workspaces have access.</div>
           </div>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <input type="text" id="masterLmsSearchInput" placeholder="🔍 Search Master content..." oninput="renderMasterLms()" style="width:210px; padding:6px 10px; font-size:0.8rem; border-radius:8px; margin-bottom:0;">
             <button type="button" class="btn btn-outline" onclick="addMasterLmsLink()">+ Add Master Link</button>
             <button type="button" class="btn" style="background:var(--grad-success);" id="syncDriveMasterBtn" onclick="syncDriveLibrary()">🔄 Sync Drive Files</button>
           </div>
@@ -880,7 +881,8 @@
             <h3 style="margin:0; font-size:0.95rem; justify-content:flex-start;"><span>📂 Available Content from Master LMS (for <span id="subWsLmsName" style="color:var(--emerald);">General</span>)</span></h3>
             <div class="studio-muted">Only items granted access to this Sub-Workspace appear here. Assign them to Day 1 / Day 2 sections below.</div>
           </div>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <input type="text" id="driveLibSearchInput" placeholder="🔍 Search available content..." oninput="renderDriveLibrary()" style="width:210px; padding:6px 10px; font-size:0.8rem; border-radius:8px; margin-bottom:0;">
             <button type="button" class="btn btn-outline" onclick="switchLmsScope('master')">🌐 Manage Master Access</button>
             <button type="button" class="btn" style="background:var(--grad-success);" id="syncDriveLibBtn" onclick="syncDriveLibrary()">🔄 Sync Drive Files</button>
           </div>
@@ -889,6 +891,9 @@
         <div id="driveLibList"></div>
       </div>
 
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+        <input type="text" id="lmsModulesSearchInput" placeholder="🔍 Search sections or lessons (title / type)..." oninput="renderLmsModules()" style="max-width:340px; width:100%; padding:7px 12px; font-size:0.82rem; border-radius:9px; margin-bottom:0; background:#fff;">
+      </div>
       <div id="lmsModulesList"></div>
     </div>
   </div>
@@ -3471,9 +3476,15 @@ function renderMasterLms() {
   if (wsNameEl && ws) wsNameEl.textContent = ws.name;
   if (!list || !ws) return;
 
-  const items = Array.isArray(ws.masterLmsItems) ? ws.masterLmsItems : [];
-  if (!items.length) {
+  const allItems = Array.isArray(ws.masterLmsItems) ? ws.masterLmsItems : [];
+  if (!allItems.length) {
     list.innerHTML = '<div class="studio-muted">No items in Master LMS yet. Click <strong>🔄 Sync Drive Files</strong> or <strong>+ Add Master Link</strong>.</div>';
+    return;
+  }
+  const mq = (document.getElementById('masterLmsSearchInput')?.value || '').trim().toLowerCase();
+  const items = mq ? allItems.filter(it => (it.title || '').toLowerCase().includes(mq) || (it.type || '').toLowerCase().includes(mq)) : allItems;
+  if (!items.length) {
+    list.innerHTML = `<div class="studio-muted">No Master LMS items match "<strong>${escapeHtml(mq)}</strong>".</div>`;
     return;
   }
   const subs = Array.isArray(ws.subWorkspaces) ? ws.subWorkspaces : [];
@@ -3743,11 +3754,22 @@ function renderDriveLibrary() {
   if (subNameEl && activeSub) subNameEl.textContent = activeSub.name;
   if (!list || !ws) return;
 
-  const grantedItems = (ws.masterLmsItems || []).filter(item =>
+  const allGranted = (ws.masterLmsItems || []).filter(item =>
     Array.isArray(item.allowedSubWsIds) && item.allowedSubWsIds.includes(activeSubWsId)
   );
-  if (!grantedItems.length) {
+  if (!allGranted.length) {
     list.innerHTML = `<div class="studio-muted">No Master LMS content is assigned to <strong>${escapeHtml(activeSub ? activeSub.name : 'this Sub-Workspace')}</strong> yet. Click <strong>🌐 Manage Master Access</strong> to grant access, or click <strong>🔄 Sync Drive Files</strong>.</div>`;
+    return;
+  }
+  const dq = (document.getElementById('driveLibSearchInput')?.value || '').trim().toLowerCase();
+  const grantedItems = dq ? allGranted.filter(item => {
+    const loc = findResourceLocation(item.fileId, item.url);
+    return (item.title || '').toLowerCase().includes(dq)
+      || (item.type || '').toLowerCase().includes(dq)
+      || (loc && (loc.mod.title || '').toLowerCase().includes(dq));
+  }) : allGranted;
+  if (!grantedItems.length) {
+    list.innerHTML = `<div class="studio-muted">No available items match "<strong>${escapeHtml(dq)}</strong>".</div>`;
     return;
   }
   list.innerHTML = grantedItems.map(item => {
@@ -3887,7 +3909,16 @@ function renderLmsModules() {
     list.innerHTML = `<div class="studio-card" style="text-align:center; color:var(--muted); padding:30px;">No LMS modules yet for this sub-workspace. Click <strong>+ Add Module / Day</strong> or upload a file above.</div>`;
     return;
   }
-  list.innerHTML = subWsData.lmsModules.map(mod => {
+  const lq = (document.getElementById('lmsModulesSearchInput')?.value || '').trim().toLowerCase();
+  const modsToShow = lq ? subWsData.lmsModules.filter(mod =>
+    (mod.title || '').toLowerCase().includes(lq)
+    || (mod.resources || []).some(r => (r.title || '').toLowerCase().includes(lq) || (r.type || '').toLowerCase().includes(lq))
+  ) : subWsData.lmsModules;
+  if (!modsToShow.length) {
+    list.innerHTML = `<div class="studio-card" style="text-align:center; color:var(--muted); padding:24px;">No sections or lessons match "<strong>${escapeHtml(lq)}</strong>".</div>`;
+    return;
+  }
+  list.innerHTML = modsToShow.map(mod => {
     let accessLabel = mod.access || 'All Registered';
     if (accessLabel === 'Sub-Workspaces' && Array.isArray(mod.allowedSubWsIds)) {
       accessLabel = `Sub-Workspaces (${mod.allowedSubWsIds.length})`;
@@ -3895,6 +3926,10 @@ function renderLmsModules() {
       accessLabel = `Individual Users (${mod.allowedUserIds.length})`;
     }
     const modSched = mod.activateAt ? formatSchedulePill(mod.activateAt) : '';
+    const modTitleMatches = lq && (mod.title || '').toLowerCase().includes(lq);
+    const resList = (mod.resources || []).map((r, rIdx) => ({ r, rIdx })).filter(({ r }) =>
+      !lq || modTitleMatches || (r.title || '').toLowerCase().includes(lq) || (r.type || '').toLowerCase().includes(lq)
+    );
     return `
     <div class="lms-mod">
       <div class="lms-mod-head">
@@ -3911,7 +3946,7 @@ function renderLmsModules() {
           <button type="button" class="ws-icon-btn" onclick="deleteLmsModule('${escapeHtml(mod.id)}')" title="Delete Module">🗑</button>
         </div>
       </div>
-      ${(mod.resources && mod.resources.length) ? mod.resources.map((r, rIdx) => {
+      ${resList.length ? resList.map(({ r, rIdx }) => {
         if (r.type === 'separator') {
           const isVis = r.visible !== false;
           return `<div class="lms-res-row" style="background:linear-gradient(90deg, rgba(79,70,229,0.08), transparent); border-left:4px solid var(--emerald); ${isVis ? '' : 'opacity:0.55;'}">
