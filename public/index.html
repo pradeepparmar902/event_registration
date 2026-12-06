@@ -1840,9 +1840,8 @@ function renderWorkspaceSelect() {
     item.onclick = () => {
       if (activeModuleTab === 'lms' && activeLmsScope === 'master') activeLmsScope = 'sub';
       if (sub.id === activeSubWsId) {
-        renderWorkspaceSelect();
-        renderLmsNavPills();
         if (activeModuleTab === 'lms') switchLmsScope('sub');
+        else { renderWorkspaceSelect(); renderLmsNavPills(); }
       } else {
         switchSubWorkspace(sub.id);
       }
@@ -2965,7 +2964,7 @@ function refreshAllModuleTabs() {
   loadSubWsData();
   if (activeModuleTab === 'registrations') refreshRegistrationsTab();
   if (activeModuleTab === 'whatsapp') { checkStudioWaStatus(); renderWaTemplates(); }
-  if (activeModuleTab === 'lms') { renderLmsNavPills(); renderMasterLms(); renderLmsModules(); }
+  if (activeModuleTab === 'lms') { switchLmsScope(activeLmsScope); }
   if (activeModuleTab === 'attendance') { populateAttSessions(); loadAttendanceAttendees(); }
   if (activeModuleTab === 'notes') renderSubWsNotes();
 }
