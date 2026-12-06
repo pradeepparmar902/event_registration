@@ -536,6 +536,7 @@
     <button type="button" class="mod-tab" data-tab="lms" onclick="switchModuleTab('lms')">📚 LMS &amp; Materials</button>
     <button type="button" class="mod-tab" data-tab="attendance" onclick="switchModuleTab('attendance')">✅ Attendance</button>
     <button type="button" class="mod-tab" data-tab="notes" onclick="switchModuleTab('notes')">🗒 Notes &amp; Notices</button>
+    <button type="button" class="mod-tab" id="masterLmsTopBtn" onclick="openMasterLmsFromTop()" style="margin-left:auto; border-color:#059669; color:#059669;">🌐 Master LMS (All)</button>
   </nav>
 
   <div class="mod-panel form-panel active" id="panel-form">
@@ -810,8 +811,6 @@
           <button type="button" class="btn" id="lmsAddModBtn" onclick="addLmsModule()">+ Add Module / Day</button>
         </div>
       </div>
-      <!-- Clear Unified LMS Scope & Sub-Workspace Switcher -->
-      <div id="lmsNavPills" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding-top:10px; border-top:1px solid var(--line);"></div>
       <!-- Live Student Portal Link Generator Bar -->
       <div id="lmsPortalLinkBar" style="display:none; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-top:10px; padding:10px 12px; background:var(--paper); border:1px solid var(--line); border-radius:10px;">
         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; flex:1; min-width:240px;">
@@ -2922,20 +2921,44 @@ async function saveSubWsData() {
   }
 }
 
-function switchModuleTab(tab) {
+function switchModuleTab(tab, keepLmsScope) {
   activeModuleTab = tab;
+  if (tab === 'lms' && !keepLmsScope) activeLmsScope = 'sub';
+  const inMaster = (tab === 'lms' && activeLmsScope === 'master');
   document.querySelectorAll('.mod-tab').forEach(btn => {
-    btn.classList.toggle('active', btn.getAttribute('data-tab') === tab);
+    const dt = btn.getAttribute('data-tab');
+    if (dt === 'lms') btn.classList.toggle('active', tab === 'lms' && !inMaster);
+    else if (dt) btn.classList.toggle('active', dt === tab);
   });
+  const mTopBtn = document.getElementById('masterLmsTopBtn');
+  if (mTopBtn) {
+    mTopBtn.classList.toggle('active', inMaster);
+    mTopBtn.style.background = inMaster ? 'var(--grad-success)' : '';
+    mTopBtn.style.color = inMaster ? '#fff' : '#059669';
+  }
   document.querySelectorAll('.mod-panel').forEach(p => {
     p.classList.toggle('active', p.id === 'panel-' + tab);
   });
   if (tab === 'registrations') refreshRegistrationsTab();
   if (tab === 'whatsapp') { checkStudioWaStatus(); renderWaTemplates(); }
-  if (tab === 'lms') { renderLmsNavPills(); renderMasterLms(); renderLmsModules(); saveSubWsData(); }
+  if (tab === 'lms') {
+    const mView = document.getElementById('masterLmsView');
+    const sView = document.getElementById('subWsLmsView');
+    if (mView) mView.style.display = activeLmsScope === 'master' ? 'block' : 'none';
+    if (sView) sView.style.display = activeLmsScope === 'sub' ? 'block' : 'none';
+    renderLmsNavPills();
+    renderMasterLms();
+    renderLmsModules();
+    saveSubWsData();
+  }
   if (tab === 'attendance') { populateAttSessions(); loadAttendanceAttendees(); }
   if (tab === 'notes') renderSubWsNotes();
   renderWorkspaceSelect();
+}
+
+function openMasterLmsFromTop() {
+  activeLmsScope = 'master';
+  switchModuleTab('lms', true);
 }
 
 function refreshAllModuleTabs() {
@@ -3270,11 +3293,10 @@ async function uploadLmsFile() {
 }
 
 function renderLmsNavPills() {
-  const pillsEl = document.getElementById('lmsNavPills');
   const bannerEl = document.getElementById('lmsContextBanner');
   const addModBtn = document.getElementById('lmsAddModBtn');
   const ws = workspaces.find(w => w.id === activeWsId);
-  if (!pillsEl || !ws) return;
+  if (!ws) return;
 
   const subs = Array.isArray(ws.subWorkspaces) ? ws.subWorkspaces : [];
   const activeSub = subs.find(s => s.id === activeSubWsId) || subs[0];
@@ -3287,16 +3309,18 @@ function renderLmsNavPills() {
   if (addModBtn) {
     addModBtn.style.display = activeLmsScope === 'master' ? 'none' : 'inline-flex';
   }
+  const mTopBtn = document.getElementById('masterLmsTopBtn');
+  const inMaster = (activeModuleTab === 'lms' && activeLmsScope === 'master');
+  if (mTopBtn) {
+    mTopBtn.classList.toggle('active', inMaster);
+    mTopBtn.style.background = inMaster ? 'var(--grad-success)' : '';
+    mTopBtn.style.color = inMaster ? '#fff' : '#059669';
+  }
+  const lmsTabBtn = document.querySelector('.mod-tab[data-tab="lms"]');
+  if (lmsTabBtn && activeModuleTab === 'lms') {
+    lmsTabBtn.classList.toggle('active', !inMaster);
+  }
   renderLmsPortalLinkBar();
-
-  let html = `<button type="button" class="mod-tab ${activeLmsScope === 'master' ? 'active' : ''}" onclick="switchLmsScope('master')" style="${activeLmsScope === 'master' ? 'background:var(--grad-success);' : ''}">🌐 Master LMS (All)</button>`;
-  html += `<span style="color:var(--line); font-weight:700;">|</span>`;
-  html += `<span class="studio-muted" style="font-size:0.76rem; font-weight:600;">Sub-Workspaces:</span>`;
-  subs.forEach(s => {
-    const isSel = activeLmsScope === 'sub' && s.id === activeSubWsId;
-    html += `<button type="button" class="mod-tab ${isSel ? 'active' : ''}" onclick="selectSubWsInLms('${escapeHtml(s.id)}')">📂 ${escapeHtml(s.name)}</button>`;
-  });
-  pillsEl.innerHTML = html;
 }
 
 function selectSubWsInLms(subId) {
