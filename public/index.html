@@ -460,6 +460,45 @@
     border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px;
     margin-bottom: 8px; background: var(--paper); font-size: 0.86rem;
   }
+  .badge-pill.red { background: #fee2e2; color: #b91c1c; }
+  .badge-pill.amber { background: #fef3c7; color: #b45309; }
+  .wa-crm-layout { display: grid; grid-template-columns: 1.25fr 1fr; gap: 18px; margin-bottom: 18px; }
+  @media (max-width: 1024px) { .wa-crm-layout { grid-template-columns: 1fr; } }
+  .wa-chip-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .wa-tag-chip {
+    font-size: 0.72rem; font-family: monospace; padding: 3px 8px; border-radius: 999px;
+    background: var(--paper); border: 1px solid var(--line); color: var(--ink);
+    cursor: pointer; transition: all 0.15s;
+  }
+  .wa-tag-chip:hover { background: #dcfce7; border-color: #16a34a; color: #15803d; }
+  .wa-preview-bubble {
+    background: #dcf8c6; color: #111827; border-radius: 10px 10px 10px 2px;
+    padding: 10px 14px; font-size: 0.84rem; white-space: pre-wrap; line-height: 1.45;
+    border: 1px solid #bbf7d0; max-height: 180px; overflow-y: auto;
+  }
+  .wa-aud-list {
+    max-height: 360px; overflow-y: auto; border: 1px solid var(--line);
+    border-radius: 8px; background: var(--paper);
+  }
+  .wa-aud-row {
+    display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+    border-bottom: 1px solid var(--line-soft); font-size: 0.82rem; background: var(--card);
+  }
+  .wa-aud-row:last-child { border-bottom: none; }
+  .wa-aud-row.is-dnd { opacity: 0.58; background: #fef2f2; }
+  .wa-progress-track {
+    width: 100%; height: 8px; border-radius: 999px; background: var(--line-soft);
+    overflow: hidden; margin: 8px 0;
+  }
+  .wa-progress-fill {
+    height: 100%; width: 0%; background: linear-gradient(90deg, #16a34a, #10b981);
+    transition: width 0.25s ease;
+  }
+  .wa-send-log {
+    max-height: 170px; overflow-y: auto; font-size: 0.78rem; padding: 8px 10px;
+    background: var(--paper); border: 1px solid var(--line); border-radius: 8px;
+    margin-top: 8px; line-height: 1.5;
+  }
   .ws-modal-backdrop {
     display: none; position: fixed; inset: 0;
     background: rgba(15, 23, 42, 0.52); backdrop-filter: blur(4px);
@@ -763,33 +802,195 @@
 
   <!-- WhatsApp CRM Tab -->
   <div class="mod-panel" id="panel-whatsapp">
+    <!-- Top Connection & Guardrails Bar -->
+    <div class="studio-card" style="margin-bottom:18px; padding:14px 18px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <strong style="font-size:0.96rem;">💬 WhatsApp CRM Hub</strong>
+          <span class="badge-pill" id="studioWaBadge">Checking...</span>
+          <button type="button" class="btn btn-ghost" style="padding:5px 10px; font-size:0.78rem;" onclick="toggleWaConnectorDrawer()">⚙ Connector / QR</button>
+          <button type="button" class="btn" style="background:#16a34a; padding:5px 12px; font-size:0.78rem;" onclick="connectStudioWa(true, false)">Connect / Show QR</button>
+          <button type="button" class="btn btn-ghost" style="padding:5px 10px; font-size:0.78rem;" title="Clear stale WhatsApp session and generate a brand new QR code" onclick="connectStudioWa(true, true)">🔄 Fresh QR</button>
+          <button type="button" class="btn btn-ghost" id="studioWaDiscBtn" style="display:none; color:#dc2626; padding:5px 10px; font-size:0.78rem;" onclick="disconnectStudioWa()">Disconnect</button>
+        </div>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:0.8rem;">
+          <label style="display:flex; align-items:center; gap:5px; color:var(--muted);">
+            Country Code:
+            <input type="text" id="waCrmCountryCode" value="91" style="width:52px; padding:4px 6px; font-size:0.8rem; margin:0;" oninput="localStorage.setItem('wa_default_cc', this.value.trim())">
+          </label>
+          <label style="display:flex; align-items:center; gap:5px; color:var(--muted);" title="Random delay between messages to keep your WhatsApp number safe">
+            Safe Delay (sec):
+            <input type="number" id="waCrmDelayMin" value="3" min="1" max="60" style="width:48px; padding:4px 6px; font-size:0.8rem; margin:0;">
+            –
+            <input type="number" id="waCrmDelayMax" value="7" min="1" max="120" style="width:48px; padding:4px 6px; font-size:0.8rem; margin:0;">
+          </label>
+          <button type="button" class="btn btn-outline" style="padding:5px 12px; font-size:0.78rem;" onclick="loadWaCrmAttendees()">🔄 Sync Attendees</button>
+        </div>
+      </div>
+
+      <!-- Collapsible Connector Settings & QR Box -->
+      <div id="waConnectorDrawer" style="display:none; margin-top:14px; padding-top:14px; border-top:1px solid var(--line);">
+        <div style="display:flex; gap:16px; flex-wrap:wrap; align-items:flex-start;">
+          <div style="flex:1; min-width:240px;">
+            <div class="studio-muted" style="margin-bottom:8px;"><strong>Built-in WhatsApp Engine</strong> — no extra terminal or PowerShell needed! Leave blank to use the built-in server, or enter an external connector URL if hosted separately.</div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <input type="text" id="studioWaUrl" value="" placeholder="Built-in (automatic)" style="margin:0; flex:1; min-width:180px;">
+              <button type="button" class="btn btn-ghost" onclick="saveStudioWaUrl()">Save</button>
+              <button type="button" class="btn btn-ghost" onclick="useBuiltinStudioWa()" style="font-size:0.76rem;">Use Built-in</button>
+            </div>
+          </div>
+          <div id="studioWaQrBox" style="min-width:240px; text-align:center; padding:14px; border:1px dashed var(--line); border-radius:10px; background:var(--paper);">
+            <span class="studio-muted">Checking WhatsApp status...</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main 2-Column Campaign Composer + Smart Audience Picker -->
+    <div class="wa-crm-layout">
+      <!-- Left: Campaign Composer -->
+      <div class="studio-card">
+        <h3>
+          <span>✍️ Campaign Composer</span>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <select id="waStarterTemplateSel" onchange="applyWaCrmStarterTemplate(this.value)" style="width:auto; font-size:0.78rem; padding:5px 8px; margin:0;">
+              <option value="">⚡ Load Starter Template...</option>
+              <option value="confirm">✅ Registration Confirmation</option>
+              <option value="reminder">⏰ Session Reminder / Zoom Link</option>
+              <option value="portal">📚 Student LMS Portal Access</option>
+              <option value="absent">🎥 Missed Session + Recording Follow-Up</option>
+              <option value="feedback">⭐ Post-Workshop Feedback &amp; Review</option>
+              <option value="upsell">🚀 Next Batch Early-Bird Offer</option>
+            </select>
+            <button type="button" class="ws-add-btn" onclick="saveComposerAsTemplate()">💾 Save Template</button>
+          </div>
+        </h3>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <label class="field-label" style="margin:0;">Message Text</label>
+          <div style="font-size:0.75rem; display:flex; gap:6px; align-items:center;">
+            <span style="color:var(--muted);">Format:</span>
+            <button type="button" class="fmt-btn" style="background:var(--paper); border:1px solid var(--line); border-radius:4px; padding:2px 8px; cursor:pointer; font-weight:bold;" onclick="insertWaCrmFormat('*', '*')">B</button>
+            <button type="button" class="fmt-btn" style="background:var(--paper); border:1px solid var(--line); border-radius:4px; padding:2px 8px; cursor:pointer; font-style:italic;" onclick="insertWaCrmFormat('_', '_')">I</button>
+            <button type="button" class="fmt-btn" style="background:var(--paper); border:1px solid var(--line); border-radius:4px; padding:2px 8px; cursor:pointer; text-decoration:line-through;" onclick="insertWaCrmFormat('~', '~')">S</button>
+          </div>
+        </div>
+        <textarea id="waCrmMsgInput" rows="6" placeholder="Hi {{name}}, your registration (#{{reg_number}}) for *{{event_name}}* is confirmed!" oninput="updateWaCrmPreview()" style="width:100%; border:1px solid var(--line); border-radius:8px; padding:10px; font-family:inherit; resize:vertical; margin-bottom:6px;"></textarea>
+
+        <div style="margin-bottom:12px;">
+          <div class="studio-muted" style="font-size:0.74rem;">Click a merge tag to insert:</div>
+          <div class="wa-chip-bar" id="waCrmMergeTags"></div>
+        </div>
+
+        <!-- Media Attachment (Image or PDF/Document) -->
+        <div style="padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:var(--paper); margin-bottom:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+            <label class="field-label" style="margin:0;">📎 Attachment (Optional)</label>
+            <select id="waCrmAttachType" onchange="onWaCrmAttachTypeChange()" style="width:auto; font-size:0.78rem; padding:4px 8px; margin:0;">
+              <option value="none">Text Only</option>
+              <option value="image_url">Image URL</option>
+              <option value="doc_url">PDF / Document URL</option>
+              <option value="local_file">Upload Local Image / PDF</option>
+            </select>
+          </div>
+          <div id="waCrmAttachUrlRow" style="display:none; gap:8px; flex-wrap:wrap;">
+            <input type="text" id="waCrmAttachUrl" placeholder="https://example.com/brochure.pdf" style="flex:1; min-width:200px; margin:0; font-size:0.82rem;">
+            <input type="text" id="waCrmAttachFileName" placeholder="File name (e.g. brochure.pdf)" style="width:180px; margin:0; font-size:0.82rem; display:none;">
+          </div>
+          <div id="waCrmAttachFileRow" style="display:none; align-items:center; gap:8px; flex-wrap:wrap;">
+            <input type="file" id="waCrmAttachFileInput" accept="image/*,application/pdf,.pdf,.doc,.docx,.ppt,.pptx" onchange="handleWaCrmFilePick(this)" style="margin:0; font-size:0.8rem;">
+            <span id="waCrmAttachFileInfo" class="studio-muted" style="font-size:0.76rem;"></span>
+            <button type="button" class="ws-icon-btn" id="waCrmAttachClearBtn" style="display:none;" onclick="clearWaCrmLocalFile()" title="Remove file">✕</button>
+          </div>
+        </div>
+
+        <!-- Live Personalized Preview -->
+        <div style="margin-bottom:12px;">
+          <div class="studio-muted" style="margin-bottom:4px; font-size:0.76rem;">Live Preview <span id="waCrmPreviewWho"></span></div>
+          <div class="wa-preview-bubble" id="waCrmPreviewBox">(Type a message to preview...)</div>
+        </div>
+
+        <!-- Clear Recipients Summary Banner -->
+        <div id="waCrmRecipientsSummary" style="margin-bottom:10px; padding:8px 10px; border-radius:8px; background:var(--paper); border:1px solid var(--line); font-size:0.78rem; color:var(--ink);">
+          <strong>📋 Recipients:</strong> <span class="studio-muted">None selected</span>
+        </div>
+
+        <!-- Campaign Send & Schedule Controls -->
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <button type="button" class="btn" id="waCrmSendBtn" style="background:#16a34a;" onclick="startWaCrmCampaign()">🚀 Send Campaign</button>
+          <button type="button" class="btn btn-outline" id="waCrmScheduleBtn" onclick="openWaScheduleModal()">📅 Schedule</button>
+          <button type="button" class="btn btn-outline" id="waCrmPauseBtn" style="display:none;" onclick="togglePauseWaCrmCampaign()">⏸ Pause</button>
+          <button type="button" class="btn btn-ghost" id="waCrmStopBtn" style="display:none; color:#dc2626;" onclick="stopWaCrmCampaign()">⏹ Stop</button>
+          <span id="waCrmStatusNote" class="studio-muted"></span>
+        </div>
+
+        <div id="waCrmProgressWrap" style="display:none; margin-top:10px;">
+          <div class="wa-progress-track"><div class="wa-progress-fill" id="waCrmProgressFill"></div></div>
+          <div id="waCrmProgressText" class="studio-muted" style="font-size:0.76rem;"></div>
+          <div class="wa-send-log" id="waCrmSendLog"></div>
+        </div>
+      </div>
+
+      <!-- Right: Smart Audience Picker -->
+      <div class="studio-card">
+        <h3>
+          <span>🎯 Audience Targeting</span>
+          <span class="badge-pill blue" id="waCrmSelectedBadge">0 selected</span>
+        </h3>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+          <select id="waCrmFilterMode" onchange="onWaCrmFilterModeChange()" style="flex:1; min-width:140px; font-size:0.8rem; padding:6px 8px; margin:0;">
+            <option value="all">All Registered</option>
+            <option value="status">By Registration Status</option>
+            <option value="att_present">Attendance: Present</option>
+            <option value="att_absent">Attendance: Absent</option>
+          </select>
+          <select id="waCrmSubFilter" onchange="applyWaCrmAudienceFilter()" style="flex:1; min-width:130px; font-size:0.8rem; padding:6px 8px; margin:0; display:none;"></select>
+        </div>
+
+        <div style="display:flex; gap:8px; align-items:center; margin-bottom:8px;">
+          <input type="text" id="waCrmSearchInput" placeholder="🔍 Search name, phone, reg #..." oninput="renderWaCrmAudienceList()" style="flex:1; margin:0; font-size:0.8rem; padding:6px 10px;">
+          <button type="button" class="btn btn-ghost" style="padding:5px 8px; font-size:0.74rem;" onclick="selectAllWaCrmFiltered(true)">All</button>
+          <button type="button" class="btn btn-ghost" style="padding:5px 8px; font-size:0.74rem;" onclick="selectAllWaCrmFiltered(false)">None</button>
+        </div>
+
+        <div id="waCrmAudienceStats" class="studio-muted" style="margin-bottom:6px; font-size:0.76rem;"></div>
+        <div class="wa-aud-list" id="waCrmAudienceList">
+          <div style="padding:20px; text-align:center;" class="studio-muted">Click "🔄 Sync Attendees" or generate a form first.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Scheduled Campaigns Card -->
+    <div class="studio-card" style="margin-bottom:18px;">
+      <h3>
+        <span>⏰ Scheduled Campaigns</span>
+        <button type="button" class="btn btn-ghost" style="padding:4px 10px; font-size:0.75rem;" onclick="loadWaSchedules()">🔄 Refresh</button>
+      </h3>
+      <div class="studio-muted" style="margin-bottom:10px;">Delivered automatically by the server at your chosen date &amp; time — even if you close this tab.</div>
+      <div id="waCrmSchedulesList" style="max-height:280px; overflow-y:auto;">
+        <div class="studio-muted">No scheduled campaigns yet. Click <strong>📅 Schedule</strong> in the composer above to schedule one.</div>
+      </div>
+    </div>
+
+    <!-- Bottom Row: Saved Templates + Sent Campaign History -->
     <div class="studio-grid">
       <div class="studio-card">
         <h3>
-          <span>💬 WhatsApp Connector</span>
-          <span class="badge-pill" id="studioWaBadge">Checking...</span>
+          <span>📝 Saved Sub-Workspace Templates</span>
+          <button type="button" class="ws-add-btn" onclick="openWaTemplateModal()">+ New Template</button>
         </h3>
-        <div class="studio-muted" style="margin-bottom:12px;">Connect once via QR code (`whatsapp-standalone-connector` on port 5050) to send confirmations &amp; study materials directly.</div>
-        <div style="display:flex; gap:8px; margin-bottom:12px;">
-          <input type="text" id="studioWaUrl" value="http://localhost:5050" placeholder="http://localhost:5050">
-          <button type="button" class="btn btn-ghost" onclick="saveStudioWaUrl()">Save</button>
-        </div>
-        <div id="studioWaQrBox" style="text-align:center; padding:16px; border:1px dashed var(--line); border-radius:10px; background:var(--paper); margin-bottom:12px;">
-          <span class="studio-muted">Checking connector status...</span>
-        </div>
-        <div style="display:flex; gap:8px;">
-          <button type="button" class="btn" style="background:#16a34a;" onclick="connectStudioWa()">Connect / Show QR</button>
-          <button type="button" class="btn btn-ghost" id="studioWaDiscBtn" style="display:none; color:#dc2626;" onclick="disconnectStudioWa()">Disconnect</button>
-        </div>
+        <div class="studio-muted" style="margin-bottom:10px;">Click <strong>Use</strong> to load any template directly into the composer above.</div>
+        <div id="studioWaTemplatesList"></div>
       </div>
 
       <div class="studio-card">
         <h3>
-          <span>📝 Sub-Workspace Message Templates</span>
-          <button type="button" class="ws-add-btn" onclick="addWaTemplate()">+ Add Template</button>
+          <span>📜 Sent Campaign History</span>
+          <button type="button" class="btn btn-ghost" style="padding:4px 8px; font-size:0.74rem; color:#dc2626;" onclick="clearWaCrmLogs()">Clear Log</button>
         </h3>
-        <div class="studio-muted" style="margin-bottom:10px;">Saved per sub-workspace. Use <code>{{name}}</code>, <code>{{reg_number}}</code>, <code>{{event_name}}</code>.</div>
-        <div id="studioWaTemplatesList"></div>
+        <div class="studio-muted" style="margin-bottom:10px;">Recent broadcasts sent from this sub-workspace.</div>
+        <div id="waCrmHistoryList" style="max-height:300px; overflow-y:auto;"></div>
       </div>
     </div>
   </div>
@@ -941,6 +1142,78 @@
 </main>
 </div> <!-- End app-shell -->
 </div> <!-- End appContainer -->
+
+<!-- WhatsApp Schedule Campaign Modal -->
+<div class="ws-modal-backdrop" id="waScheduleModal">
+  <div class="ws-modal" style="max-width:520px;">
+    <div class="ws-modal-head">
+      <h3>📅 Schedule WhatsApp Campaign</h3>
+      <button type="button" class="ws-icon-btn" style="font-size:1.1rem;" onclick="closeWaScheduleModal()">✕</button>
+    </div>
+    <div class="ws-modal-body" style="max-height:68vh; overflow-y:auto;">
+      <div style="margin-bottom:10px;">
+        <label class="field-label">Quick Presets</label>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-ghost" style="padding:4px 9px; font-size:0.75rem;" onclick="setWaSchedulePreset(5)">+5 min</button>
+          <button type="button" class="btn btn-ghost" style="padding:4px 9px; font-size:0.75rem;" onclick="setWaSchedulePreset(15)">+15 min</button>
+          <button type="button" class="btn btn-ghost" style="padding:4px 9px; font-size:0.75rem;" onclick="setWaSchedulePreset(60)">+1 hour</button>
+          <button type="button" class="btn btn-ghost" style="padding:4px 9px; font-size:0.75rem;" onclick="setWaSchedulePreset('tomorrow9')">Tomorrow 9:00 AM</button>
+        </div>
+      </div>
+      <div style="margin-bottom:12px;">
+        <label class="field-label">Delivery Date &amp; Time</label>
+        <input type="datetime-local" id="waScheduleDateTime" style="width:100%;">
+        <div class="studio-muted" style="font-size:0.74rem; margin-top:4px;">Make sure WhatsApp stays connected on the server at the scheduled time.</div>
+      </div>
+      <div id="waScheduleSummaryBox"></div>
+    </div>
+    <div class="ws-modal-foot" style="display:flex; justify-content:flex-end; gap:8px; padding:12px 18px; border-top:1px solid var(--line);">
+      <button type="button" class="btn btn-ghost" onclick="closeWaScheduleModal()">Cancel</button>
+      <button type="button" class="btn" id="waScheduleConfirmBtn" style="background:#2563eb;" onclick="confirmWaScheduleCampaign()">⏰ Schedule Delivery</button>
+    </div>
+  </div>
+</div>
+
+<!-- WhatsApp Campaign Confirm / Action Modal (replaces native browser confirm) -->
+<div class="ws-modal-backdrop" id="waConfirmModal">
+  <div class="ws-modal" style="max-width:520px;">
+    <div class="ws-modal-head">
+      <h3 id="waConfirmModalTitle">🚀 Confirm Action</h3>
+      <button type="button" class="ws-icon-btn" style="font-size:1.1rem;" onclick="resolveWaConfirmModal(false)">✕</button>
+    </div>
+    <div class="ws-modal-body" id="waConfirmModalBody" style="max-height:65vh; overflow-y:auto;"></div>
+    <div class="ws-modal-foot" style="display:flex; justify-content:flex-end; gap:8px; padding:12px 18px; border-top:1px solid var(--line);">
+      <button type="button" class="btn btn-ghost" id="waConfirmCancelBtn" onclick="resolveWaConfirmModal(false)">Cancel</button>
+      <button type="button" class="btn" id="waConfirmOkBtn" style="background:#16a34a;" onclick="resolveWaConfirmModal(true)">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<!-- WhatsApp Template Create / Edit Modal -->
+<div class="ws-modal-backdrop" id="waTemplateModal">
+  <div class="ws-modal" style="max-width:500px;">
+    <div class="ws-modal-head">
+      <h3 id="waTplModalTitle">📝 New WhatsApp Template</h3>
+      <button type="button" class="ws-icon-btn" style="font-size:1.1rem;" onclick="closeWaTemplateModal()">✕</button>
+    </div>
+    <div class="ws-modal-body">
+      <input type="hidden" id="waTplEditId" value="">
+      <div style="margin-bottom:10px;">
+        <label class="field-label">Template Title</label>
+        <input type="text" id="waTplTitleInput" placeholder="e.g. Day 1 Zoom Reminder">
+      </div>
+      <div>
+        <label class="field-label">Message Body</label>
+        <textarea id="waTplBodyInput" rows="6" placeholder="Hi {{name}}, reminder for *{{event_name}}*..." style="width:100%; border:1px solid var(--line); border-radius:8px; padding:10px; font-family:inherit;"></textarea>
+        <div class="studio-muted" style="margin-top:4px; font-size:0.74rem;">Supports <code>{{name}}</code>, <code>{{reg_number}}</code>, <code>{{event_name}}</code>, <code>{{portal_link}}</code>, <code>{{group_link}}</code>, <code>{{status}}</code>.</div>
+      </div>
+    </div>
+    <div class="ws-modal-foot" style="display:flex; justify-content:flex-end; gap:8px; padding:12px 18px; border-top:1px solid var(--line);">
+      <button type="button" class="btn btn-ghost" onclick="closeWaTemplateModal()">Cancel</button>
+      <button type="button" class="btn" style="background:#16a34a;" onclick="saveWaTemplateModal()">Save Template</button>
+    </div>
+  </div>
+</div>
 
 <!-- LMS Create / Edit Section & Access Modal -->
 <div class="ws-modal-backdrop" id="lmsSectionModal">
@@ -2864,6 +3137,8 @@ function defaultSubWsData() {
     ],
     privateNotes: [],
     publicNotes: [],
+    waLogs: [],
+    waDnd: {},
     certConfig: defaultCertConfig(),
     brandConfig: defaultBrandConfig()
   };
@@ -2882,6 +3157,8 @@ function loadSubWsData() {
         attendanceSessions: Array.isArray(parsed.attendanceSessions) && parsed.attendanceSessions.length ? parsed.attendanceSessions : def.attendanceSessions,
         privateNotes: Array.isArray(parsed.privateNotes) ? parsed.privateNotes : [],
         publicNotes: Array.isArray(parsed.publicNotes) ? parsed.publicNotes : [],
+        waLogs: Array.isArray(parsed.waLogs) ? parsed.waLogs : [],
+        waDnd: (parsed.waDnd && typeof parsed.waDnd === 'object') ? parsed.waDnd : {},
         certConfig: parsed.certConfig ? { ...defaultCertConfig(), ...parsed.certConfig, vars: { ...defaultCertConfig().vars, ...(parsed.certConfig.vars || {}) } } : defaultCertConfig(),
         brandConfig: parsed.brandConfig ? { ...defaultBrandConfig(), ...parsed.brandConfig } : defaultBrandConfig()
       };
@@ -2944,7 +3221,7 @@ function switchModuleTab(tab, keepLmsScope) {
     p.classList.toggle('active', p.id === 'panel-' + tab);
   });
   if (tab === 'registrations') refreshRegistrationsTab();
-  if (tab === 'whatsapp') { checkStudioWaStatus(); renderWaTemplates(); }
+  if (tab === 'whatsapp') { initWaCrmTab(); }
   if (tab === 'lms') {
     const mView = document.getElementById('masterLmsView');
     const sView = document.getElementById('subWsLmsView');
@@ -2968,7 +3245,7 @@ function openMasterLmsFromTop() {
 function refreshAllModuleTabs() {
   loadSubWsData();
   if (activeModuleTab === 'registrations') refreshRegistrationsTab();
-  if (activeModuleTab === 'whatsapp') { checkStudioWaStatus(); renderWaTemplates(); }
+  if (activeModuleTab === 'whatsapp') { initWaCrmTab(); }
   if (activeModuleTab === 'lms') { switchLmsScope(activeLmsScope); }
   if (activeModuleTab === 'attendance') { populateAttSessions(); loadAttendanceAttendees(); }
   if (activeModuleTab === 'notes') renderSubWsNotes();
@@ -2998,25 +3275,87 @@ function refreshRegistrationsTab() {
   }
 }
 
-/* ── 2. WhatsApp CRM Tab ── */
-function getStudioWaUrl() {
-  return (localStorage.getItem('wa_connector_url') || 'http://localhost:5050').replace(/\/+$/, '');
+/* ── 2. WhatsApp CRM Tab (Phase 1 Campaign Hub) ── */
+let waCrmAttendees = [];
+let waCrmFilteredIds = [];
+let waCrmSelectedIds = new Set();
+let waCrmLocalFile = null; // { dataUrl, fileName, mimetype, isImage }
+let waCrmCampaignState = { running: false, paused: false, stopRequested: false };
+
+const WA_STARTER_TEMPLATES = {
+  confirm: `Hi {{name}}, your registration (#{{reg_number}}) for *{{event_name}}* is confirmed! 🎉\n📅 Date: {{event_date}}\n📍 Venue/Link: {{venue}}\n💬 Join Group: {{group_link}}`,
+  reminder: `Hi {{name}}, friendly reminder that *{{event_name}}* is starting soon! ⏰\nPlease keep your Registration # ({{reg_number}}) handy.\n📍 Venue / Joining Link: {{venue}}`,
+  portal: `Hi {{name}}, your *Student LMS Portal* for *{{event_name}}* is now live! 📚\n🔗 Portal Link: {{portal_link}}\n🪪 Registration #: {{reg_number}}\nLog in using your registered email/phone to access videos, notes & certificates.`,
+  absent: `Hi {{name}}, we missed you in today's session of *{{event_name}}*! 🎥\nYou can catch up with the recording & materials on your Student Portal:\n🔗 {{portal_link}}`,
+  feedback: `Hi {{name}}, thank you for being part of *{{event_name}}*! ⭐\nWe'd love your quick feedback so we can keep improving — reply to this message or share your review here: `,
+  upsell: `Hi {{name}}, thank you for learning with us in *{{event_name}}*! 🚀\nAs a past participant, you get *early-bird access* to our upcoming batch. Reply *INTERESTED* for details!`
+};
+
+function initWaCrmTab() {
+  const ccInp = document.getElementById('waCrmCountryCode');
+  if (ccInp) ccInp.value = localStorage.getItem('wa_default_cc') || '91';
+  checkStudioWaStatus();
+  renderWaTemplates();
+  renderWaCrmHistory();
+  renderWaCrmMergeTags();
+  loadWaCrmAttendees();
+  loadWaSchedules();
+  updateWaCrmPreview();
+  if (!window._waSchedPollTimer) {
+    window._waSchedPollTimer = setInterval(() => {
+      if (activeModuleTab === 'whatsapp') loadWaSchedules(true);
+    }, 15000);
+  }
+}
+
+function toggleWaConnectorDrawer(forceOpen) {
+  const drawer = document.getElementById('waConnectorDrawer');
+  if (!drawer) return;
+  const show = typeof forceOpen === 'boolean' ? forceOpen : (drawer.style.display === 'none');
+  drawer.style.display = show ? 'block' : 'none';
+}
+
+function getStudioWaApiBase() {
+  const custom = (localStorage.getItem('wa_custom_api_url') || '').trim().replace(/\/+$/, '');
+  if (custom) {
+    return /\/api(\/whatsapp)?$/i.test(custom) ? custom : `${custom}/api`;
+  }
+  if (window.location && /^https?:$/i.test(window.location.protocol)) {
+    return `${window.location.origin}/api/whatsapp`;
+  }
+  return 'http://localhost:4000/api/whatsapp';
+}
+function getStudioWaSessionId() {
+  const uid = (typeof currentUser !== 'undefined' && currentUser && currentUser.uid) ? `trainer_${currentUser.uid}` : 'default';
+  try { localStorage.setItem('wa_session_id', uid); } catch (e) {}
+  return uid;
 }
 function saveStudioWaUrl() {
   const inp = document.getElementById('studioWaUrl');
-  localStorage.setItem('wa_connector_url', (inp.value || 'http://localhost:5050').trim().replace(/\/+$/, ''));
+  const val = (inp ? inp.value : '').trim().replace(/\/+$/, '');
+  if (val) localStorage.setItem('wa_custom_api_url', val);
+  else localStorage.removeItem('wa_custom_api_url');
   checkStudioWaStatus();
-  showToast('Connector URL saved');
+  showToast(val ? 'Custom WhatsApp URL saved' : 'Using built-in WhatsApp engine');
+}
+function useBuiltinStudioWa() {
+  localStorage.removeItem('wa_custom_api_url');
+  const inp = document.getElementById('studioWaUrl');
+  if (inp) inp.value = '';
+  checkStudioWaStatus();
+  showToast('Switched to built-in WhatsApp engine');
 }
 async function checkStudioWaStatus() {
   const urlInp = document.getElementById('studioWaUrl');
-  if (urlInp) urlInp.value = getStudioWaUrl();
+  if (urlInp) urlInp.value = localStorage.getItem('wa_custom_api_url') || '';
   const badge = document.getElementById('studioWaBadge');
   const box = document.getElementById('studioWaQrBox');
   const disc = document.getElementById('studioWaDiscBtn');
   if (!badge || !box) return;
+  const apiBase = getStudioWaApiBase();
+  const sid = encodeURIComponent(getStudioWaSessionId());
   try {
-    const res = await fetch(`${getStudioWaUrl()}/api/status?sessionId=default`);
+    const res = await fetch(`${apiBase}/status?sessionId=${sid}`);
     const data = await res.json();
     if (data.status === 'connected') {
       badge.className = 'badge-pill green';
@@ -3026,7 +3365,7 @@ async function checkStudioWaStatus() {
     } else if (data.qr) {
       badge.className = 'badge-pill blue';
       badge.textContent = 'Scan QR';
-      box.innerHTML = `<img src="${data.qr}" style="max-width:200px; border-radius:8px;" alt="QR"><div class="studio-muted" style="margin-top:6px;">Open WhatsApp → Linked Devices → Scan QR</div>`;
+      box.innerHTML = `<img src="${data.qr}" style="max-width:190px; border-radius:8px;" alt="QR"><div class="studio-muted" style="margin-top:6px;">Open WhatsApp → Linked Devices → Scan QR</div>`;
       if (disc) disc.style.display = 'none';
     } else {
       badge.className = 'badge-pill';
@@ -3035,74 +3374,1043 @@ async function checkStudioWaStatus() {
       if (disc) disc.style.display = 'none';
     }
   } catch (e) {
-    badge.className = 'badge-pill';
+    badge.className = 'badge-pill red';
     badge.textContent = 'Offline';
-    box.innerHTML = `<span style="color:#dc2626; font-size:0.83rem;">Connector offline at ${escapeHtml(getStudioWaUrl())}. Start <code>whatsapp-standalone-connector</code> on port 5050.</span>`;
+    box.innerHTML = `<span style="color:#dc2626; font-size:0.82rem;">WhatsApp engine unreachable at <code>${escapeHtml(apiBase)}</code>. Make sure the app server is running.</span>`;
     if (disc) disc.style.display = 'none';
   }
 }
-async function connectStudioWa() {
+let _waConfirmResolver = null;
+function showWaConfirmModal({ title, bodyHtml, okText = 'Confirm', okColor = '#16a34a', showCancel = true }) {
+  return new Promise((resolve) => {
+    _waConfirmResolver = resolve;
+    const modal = document.getElementById('waConfirmModal');
+    const tEl = document.getElementById('waConfirmModalTitle');
+    const bEl = document.getElementById('waConfirmModalBody');
+    const okBtn = document.getElementById('waConfirmOkBtn');
+    const cancelBtn = document.getElementById('waConfirmCancelBtn');
+    if (!modal) { resolve(true); return; }
+    if (tEl) tEl.textContent = title || 'Confirm';
+    if (bEl) bEl.innerHTML = bodyHtml || '';
+    if (okBtn) { okBtn.textContent = okText; okBtn.style.background = okColor; }
+    if (cancelBtn) cancelBtn.style.display = showCancel ? 'inline-flex' : 'none';
+    modal.classList.add('open');
+  });
+}
+function resolveWaConfirmModal(val) {
+  document.getElementById('waConfirmModal')?.classList.remove('open');
+  if (_waConfirmResolver) {
+    const fn = _waConfirmResolver;
+    _waConfirmResolver = null;
+    fn(!!val);
+  }
+}
+
+function detectPhoneKey(raw) {
+  const keys = Object.keys(raw || {}).filter(k => !/_raw$/i.test(k));
+  return (
+    keys.find(k => /\b(whatsapp|mobile|phone)\b/i.test(k)) ||
+    keys.find(k => /(whatsapp|mobile|phone)/i.test(k)) ||
+    keys.find(k => /\b(contact|tel|telephone)\b/i.test(k)) ||
+    null
+  );
+}
+
+let studioWaPollTimer = null;
+async function connectStudioWa(openDrawer, fresh) {
+  if (openDrawer) toggleWaConnectorDrawer(true);
+  if (fresh) {
+    const ok = await showWaConfirmModal({
+      title: '🔄 Generate Fresh QR Code',
+      bodyHtml: '<p style="margin:0; font-size:0.86rem;">Clear the saved WhatsApp session and generate a brand new QR code?</p>',
+      okText: 'Reset & Show QR',
+      okColor: '#2563eb'
+    });
+    if (!ok) return;
+  }
   const box = document.getElementById('studioWaQrBox');
-  box.innerHTML = '<span class="studio-muted">Generating QR code...</span>';
+  box.innerHTML = `<span class="studio-muted">${fresh ? 'Clearing stale session & generating fresh QR...' : 'Generating QR code...'}</span>`;
+  if (studioWaPollTimer) { clearInterval(studioWaPollTimer); studioWaPollTimer = null; }
+  const apiBase = getStudioWaApiBase();
+  const sessionId = getStudioWaSessionId();
+  const sid = encodeURIComponent(sessionId);
   try {
-    await fetch(`${getStudioWaUrl()}/api/connect`, {
+    await fetch(`${apiBase}/connect`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sessionId: 'default' })
+      body: JSON.stringify({ sessionId, fresh: !!fresh })
     });
     if (studioWaEventSource) studioWaEventSource.close();
-    studioWaEventSource = new EventSource(`${getStudioWaUrl()}/api/qr-stream?sessionId=default`);
+    studioWaEventSource = new EventSource(`${apiBase}/qr-stream?sessionId=${sid}`);
     studioWaEventSource.onmessage = (ev) => {
       try {
         const msg = JSON.parse(ev.data);
         if (msg.type === 'qr' && msg.qr) {
-          box.innerHTML = `<img src="${msg.qr}" style="max-width:200px; border-radius:8px;" alt="QR"><div class="studio-muted" style="margin-top:6px;">Open WhatsApp → Linked Devices → Scan QR</div>`;
+          box.innerHTML = `<img src="${msg.qr}" style="max-width:190px; border-radius:8px;" alt="QR"><div class="studio-muted" style="margin-top:6px;">Open WhatsApp → Linked Devices → Scan QR</div>`;
         } else if (msg.type === 'status' && msg.status === 'connected') {
+          if (studioWaPollTimer) { clearInterval(studioWaPollTimer); studioWaPollTimer = null; }
           checkStudioWaStatus();
+        } else if (msg.type === 'error' && msg.error) {
+          box.innerHTML = `<span style="color:#dc2626; font-size:0.82rem;">Connector error: ${escapeHtml(msg.error)}</span>`;
         }
       } catch (err) {}
     };
+    let pollTries = 0;
+    studioWaPollTimer = setInterval(async () => {
+      pollTries++;
+      if (pollTries > 15) { clearInterval(studioWaPollTimer); studioWaPollTimer = null; return; }
+      try {
+        const r = await fetch(`${apiBase}/status?sessionId=${sid}`);
+        const d = await r.json();
+        if (d.status === 'connected') {
+          clearInterval(studioWaPollTimer); studioWaPollTimer = null;
+          checkStudioWaStatus();
+        } else if (d.qr) {
+          box.innerHTML = `<img src="${d.qr}" style="max-width:190px; border-radius:8px;" alt="QR"><div class="studio-muted" style="margin-top:6px;">Open WhatsApp → Linked Devices → Scan QR</div>`;
+        }
+      } catch (e) {}
+    }, 2000);
   } catch (e) {
-    box.innerHTML = `<span style="color:#dc2626; font-size:0.83rem;">Could not reach ${escapeHtml(getStudioWaUrl())}.</span>`;
+    box.innerHTML = `<span style="color:#dc2626; font-size:0.82rem;">Could not reach ${escapeHtml(apiBase)}.</span>`;
   }
 }
 async function disconnectStudioWa() {
-  if (!confirm('Disconnect WhatsApp?')) return;
-  await fetch(`${getStudioWaUrl()}/api/disconnect`, {
+  const ok = await showWaConfirmModal({
+    title: 'Disconnect WhatsApp',
+    bodyHtml: '<p style="margin:0; font-size:0.86rem;">Are you sure you want to disconnect your WhatsApp session? You will need to scan a QR code to reconnect.</p>',
+    okText: 'Disconnect',
+    okColor: '#dc2626'
+  });
+  if (!ok) return;
+  await fetch(`${getStudioWaApiBase()}/disconnect`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ sessionId: 'default' })
+    body: JSON.stringify({ sessionId: getStudioWaSessionId() })
   });
   checkStudioWaStatus();
 }
+
+/* ── Audience Loading & Smart Filtering ── */
+async function loadWaCrmAttendees() {
+  const listEl = document.getElementById('waCrmAudienceList');
+  const statsEl = document.getElementById('waCrmAudienceStats');
+  const ev = store.events[store.activeId];
+  if (!ev || !ev.slug || !window.db) {
+    waCrmAttendees = [];
+    waCrmFilteredIds = [];
+    waCrmSelectedIds.clear();
+    if (statsEl) statsEl.textContent = '';
+    if (listEl) listEl.innerHTML = '<div style="padding:20px; text-align:center;" class="studio-muted">Generate a live form first in <strong>📝 Form &amp; QR</strong> to target registered attendees.</div>';
+    updateWaCrmSelectionBadge();
+    renderWaCrmMergeTags();
+    updateWaCrmPreview();
+    return;
+  }
+  if (listEl) listEl.innerHTML = '<div style="padding:18px; text-align:center;" class="studio-muted">Syncing attendees...</div>';
+  try {
+    const snap = await window.db.collection('registrations').where('event_slug', '==', ev.slug).get();
+    waCrmAttendees = [];
+    snap.forEach(doc => {
+      const d = doc.data();
+      const raw = d.data || {};
+      const nameKey = Object.keys(raw).find(k => /name/i.test(k) && !/event/i.test(k));
+      const phoneKey = detectPhoneKey(raw);
+      waCrmAttendees.push({
+        id: doc.id,
+        reg: d.reg_number || raw['Registration Number'] || '',
+        name: nameKey ? String(raw[nameKey] || 'Participant').trim() : 'Participant',
+        phone: phoneKey ? String(raw[phoneKey] || '').trim() : '',
+        status: d.status || 'Pending',
+        waLastSent: d.wa_last_sent || '',
+        raw
+      });
+    });
+    // Select all non-DND attendees by default on fresh load
+    waCrmSelectedIds = new Set(waCrmAttendees.filter(a => !(subWsData.waDnd && subWsData.waDnd[a.id])).map(a => a.id));
+    onWaCrmFilterModeChange();
+    renderWaCrmMergeTags();
+    updateWaCrmPreview();
+  } catch (e) {
+    if (listEl) listEl.innerHTML = `<div style="padding:16px; color:#dc2626; font-size:0.82rem;">Failed to load attendees: ${escapeHtml(e.message)}</div>`;
+  }
+}
+
+function onWaCrmFilterModeChange() {
+  const mode = document.getElementById('waCrmFilterMode')?.value || 'all';
+  const subSel = document.getElementById('waCrmSubFilter');
+  if (!subSel) return;
+  if (mode === 'status') {
+    const statuses = [...new Set(waCrmAttendees.map(a => a.status || 'Pending'))];
+    subSel.innerHTML = statuses.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+    subSel.style.display = statuses.length ? 'block' : 'none';
+  } else if (mode === 'att_present' || mode === 'att_absent') {
+    const sessions = subWsData.attendanceSessions || [];
+    subSel.innerHTML = sessions.map(s => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)} (${escapeHtml(s.date || '')})</option>`).join('');
+    subSel.style.display = sessions.length ? 'block' : 'none';
+  } else {
+    subSel.style.display = 'none';
+    subSel.innerHTML = '';
+  }
+  applyWaCrmAudienceFilter();
+}
+
+function applyWaCrmAudienceFilter() {
+  const mode = document.getElementById('waCrmFilterMode')?.value || 'all';
+  const subVal = document.getElementById('waCrmSubFilter')?.value || '';
+  let list = waCrmAttendees;
+
+  if (mode === 'status' && subVal) {
+    list = waCrmAttendees.filter(a => (a.status || 'Pending') === subVal);
+  } else if ((mode === 'att_present' || mode === 'att_absent') && subVal) {
+    const sess = (subWsData.attendanceSessions || []).find(s => s.id === subVal);
+    const marks = (sess && sess.marks) || {};
+    list = waCrmAttendees.filter(a => {
+      const isPresent = marks[a.id] === 'Present';
+      return mode === 'att_present' ? isPresent : !isPresent;
+    });
+  }
+
+  waCrmFilteredIds = list.map(a => a.id);
+  // Auto-select all non-DND in the active filter
+  waCrmSelectedIds = new Set(list.filter(a => !(subWsData.waDnd && subWsData.waDnd[a.id])).map(a => a.id));
+  renderWaCrmAudienceList();
+  updateWaCrmPreview();
+}
+
+function renderWaCrmAudienceList() {
+  const listEl = document.getElementById('waCrmAudienceList');
+  const statsEl = document.getElementById('waCrmAudienceStats');
+  if (!listEl) return;
+
+  const q = (document.getElementById('waCrmSearchInput')?.value || '').trim().toLowerCase();
+  const filteredSet = new Set(waCrmFilteredIds);
+  const visible = waCrmAttendees.filter(a => {
+    if (!filteredSet.has(a.id)) return false;
+    if (!q) return true;
+    return (a.name || '').toLowerCase().includes(q)
+      || (a.phone || '').toLowerCase().includes(q)
+      || (a.reg || '').toLowerCase().includes(q);
+  });
+
+  const dndMap = subWsData.waDnd || {};
+  const dndCount = visible.filter(a => dndMap[a.id]).length;
+  if (statsEl) {
+    statsEl.textContent = `Showing ${visible.length} of ${waCrmAttendees.length} attendees${dndCount ? ` • ${dndCount} DND opted-out` : ''}`;
+  }
+
+  if (!visible.length) {
+    listEl.innerHTML = '<div style="padding:18px; text-align:center;" class="studio-muted">No attendees match this filter.</div>';
+    updateWaCrmSelectionBadge();
+    return;
+  }
+
+  listEl.innerHTML = visible.map(a => {
+    const isDnd = !!dndMap[a.id];
+    const checked = !isDnd && waCrmSelectedIds.has(a.id);
+    const lastSentLabel = a.waLastSent ? `Last sent: ${new Date(a.waLastSent).toLocaleDateString()}` : '';
+    return `
+      <div class="wa-aud-row ${isDnd ? 'is-dnd' : ''}">
+        <input type="checkbox" ${checked ? 'checked' : ''} ${isDnd ? 'disabled' : ''} onchange="toggleWaCrmAttendee('${escapeHtml(a.id)}', this.checked)" style="width:auto; margin:0; cursor:pointer;">
+        <div style="flex:1; min-width:0;">
+          <div style="font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+            ${escapeHtml(a.name)} ${a.reg ? `<span class="studio-muted" style="font-weight:400;">(${escapeHtml(a.reg)})</span>` : ''}
+          </div>
+          <div class="studio-muted" style="font-size:0.74rem;">
+            ${escapeHtml(a.phone || 'No phone')} • <span class="badge-pill" style="font-size:0.68rem;">${escapeHtml(a.status)}</span>
+            ${lastSentLabel ? ` • ${escapeHtml(lastSentLabel)}` : ''}
+          </div>
+        </div>
+        <button type="button" class="ws-icon-btn" title="${isDnd ? 'Remove DND (allow WhatsApp)' : 'Mark DND (skip in broadcasts)'}" onclick="toggleWaCrmDnd('${escapeHtml(a.id)}')" style="font-size:0.78rem; padding:3px 6px; ${isDnd ? 'color:#dc2626; font-weight:700;' : ''}">
+          ${isDnd ? '🔕 DND' : '🔔'}
+        </button>
+      </div>
+    `;
+  }).join('');
+
+  updateWaCrmSelectionBadge();
+}
+
+function toggleWaCrmAttendee(id, checked) {
+  if (checked) waCrmSelectedIds.add(id);
+  else waCrmSelectedIds.delete(id);
+  updateWaCrmSelectionBadge();
+  updateWaCrmPreview();
+}
+
+function selectAllWaCrmFiltered(select) {
+  const dndMap = subWsData.waDnd || {};
+  waCrmFilteredIds.forEach(id => {
+    if (select && !dndMap[id]) waCrmSelectedIds.add(id);
+    else waCrmSelectedIds.delete(id);
+  });
+  renderWaCrmAudienceList();
+  updateWaCrmPreview();
+}
+
+function toggleWaCrmDnd(id) {
+  subWsData.waDnd = subWsData.waDnd || {};
+  if (subWsData.waDnd[id]) {
+    delete subWsData.waDnd[id];
+  } else {
+    subWsData.waDnd[id] = true;
+    waCrmSelectedIds.delete(id);
+  }
+  saveSubWsData();
+  renderWaCrmAudienceList();
+  updateWaCrmPreview();
+}
+
+function updateWaCrmSelectionBadge() {
+  const badge = document.getElementById('waCrmSelectedBadge');
+  const sendBtn = document.getElementById('waCrmSendBtn');
+  const summaryEl = document.getElementById('waCrmRecipientsSummary');
+  const dndMap = subWsData.waDnd || {};
+  const selectedList = waCrmAttendees.filter(a => waCrmSelectedIds.has(a.id) && !dndMap[a.id]);
+  const count = selectedList.length;
+  if (badge) badge.textContent = `${count} selected`;
+  if (sendBtn && !waCrmCampaignState.running) {
+    sendBtn.textContent = `🚀 Send Campaign (${count})`;
+  }
+  if (summaryEl) {
+    if (!count) {
+      summaryEl.innerHTML = '<strong>📋 Sending To:</strong> <span class="studio-muted">No attendees selected (check boxes on the right →)</span>';
+    } else {
+      const cc = (document.getElementById('waCrmCountryCode')?.value || '91').trim();
+      const previewChips = selectedList.slice(0, 5).map(a => {
+        const ph = normalizeWaCrmPhone(a.phone, cc);
+        return `<span class="badge-pill blue" style="margin:2px 3px 2px 0; display:inline-block;">${escapeHtml(a.name)} (${ph ? '+' + escapeHtml(ph) : 'no phone'})</span>`;
+      }).join('');
+      const more = count > 5 ? `<span class="studio-muted" style="margin-left:4px;">+${count - 5} more</span>` : '';
+      summaryEl.innerHTML = `<div style="margin-bottom:4px;"><strong>📋 Sending To (${count}):</strong></div><div>${previewChips}${more}</div>`;
+    }
+  }
+}
+
+/* ── Templates & Composer Helpers ── */
+function applyWaCrmStarterTemplate(key) {
+  if (!key || !WA_STARTER_TEMPLATES[key]) return;
+  const ta = document.getElementById('waCrmMsgInput');
+  if (ta) {
+    ta.value = WA_STARTER_TEMPLATES[key];
+    updateWaCrmPreview();
+  }
+  const sel = document.getElementById('waStarterTemplateSel');
+  if (sel) sel.value = '';
+}
+
+function insertWaCrmFormat(startTag, endTag) {
+  const ta = document.getElementById('waCrmMsgInput');
+  if (!ta) return;
+  const start = ta.selectionStart || 0;
+  const end = ta.selectionEnd || 0;
+  const sel = ta.value.slice(start, end) || 'text';
+  ta.value = ta.value.slice(0, start) + startTag + sel + endTag + ta.value.slice(end);
+  ta.focus();
+  ta.selectionStart = start + startTag.length;
+  ta.selectionEnd = start + startTag.length + sel.length;
+  updateWaCrmPreview();
+}
+
+function insertWaCrmTag(tag) {
+  const ta = document.getElementById('waCrmMsgInput');
+  if (!ta) return;
+  const start = ta.selectionStart || ta.value.length;
+  const end = ta.selectionEnd || ta.value.length;
+  const token = `{{${tag}}}`;
+  ta.value = ta.value.slice(0, start) + token + ta.value.slice(end);
+  ta.focus();
+  ta.selectionStart = ta.selectionEnd = start + token.length;
+  updateWaCrmPreview();
+}
+
+function renderWaCrmMergeTags() {
+  const box = document.getElementById('waCrmMergeTags');
+  if (!box) return;
+  const baseTags = ['name', 'reg_number', 'event_name', 'event_date', 'venue', 'portal_link', 'group_link', 'status'];
+  const extraKeys = [];
+  if (waCrmAttendees.length && waCrmAttendees[0].raw) {
+    Object.keys(waCrmAttendees[0].raw).forEach(k => {
+      if (k !== 'Registration Number' && k !== 'Timestamp') extraKeys.push(k);
+    });
+  }
+  const allTags = [...new Set([...baseTags, ...extraKeys])];
+  box.innerHTML = allTags.map(t => `<span class="wa-tag-chip" onclick="insertWaCrmTag('${escapeHtml(t)}')">{{${escapeHtml(t)}}}</span>`).join('');
+}
+
+function renderWaCrmMessage(template, attendee) {
+  const ev = store.events[store.activeId] || {};
+  const portalLink = ev.slug ? getLivePortalUrl(ev.slug) : '';
+  const map = {
+    name: attendee ? attendee.name : 'Student Name',
+    reg_number: attendee ? attendee.reg : 'REG-0001',
+    event_name: ev.name || ev.formTitle || 'Your Workshop',
+    event_date: ev.eventDate || '',
+    venue: ev.venue || '',
+    portal_link: portalLink,
+    group_link: ev.whatsappGroupLink || ev.whatsapp_group_link || '',
+    status: attendee ? attendee.status : 'Confirmed'
+  };
+  return String(template || '').replace(/\{\{\s*([^}]+?)\s*\}\}/g, (_, key) => {
+    if (map[key] !== undefined) return map[key];
+    if (attendee && attendee.raw && attendee.raw[key] !== undefined) return String(attendee.raw[key]);
+    return '';
+  });
+}
+
+function updateWaCrmPreview() {
+  const tpl = document.getElementById('waCrmMsgInput')?.value || '';
+  const previewBox = document.getElementById('waCrmPreviewBox');
+  const whoEl = document.getElementById('waCrmPreviewWho');
+  if (!previewBox) return;
+  const firstId = [...waCrmSelectedIds][0];
+  const sample = waCrmAttendees.find(a => a.id === firstId) || waCrmAttendees[0] || null;
+  if (whoEl) whoEl.textContent = sample ? `(for ${sample.name})` : '(sample)';
+  previewBox.textContent = tpl.trim() ? renderWaCrmMessage(tpl, sample) : '(Type a message to preview...)';
+}
+
+/* ── Media Attachment Helpers ── */
+function onWaCrmAttachTypeChange() {
+  const type = document.getElementById('waCrmAttachType')?.value || 'none';
+  const urlRow = document.getElementById('waCrmAttachUrlRow');
+  const fileRow = document.getElementById('waCrmAttachFileRow');
+  const fnameInp = document.getElementById('waCrmAttachFileName');
+  const urlInp = document.getElementById('waCrmAttachUrl');
+  if (urlRow) urlRow.style.display = (type === 'image_url' || type === 'doc_url') ? 'flex' : 'none';
+  if (fnameInp) fnameInp.style.display = (type === 'doc_url') ? 'block' : 'none';
+  if (urlInp) urlInp.placeholder = type === 'image_url' ? 'https://example.com/flyer.jpg' : 'https://example.com/workbook.pdf';
+  if (fileRow) fileRow.style.display = (type === 'local_file') ? 'flex' : 'none';
+}
+
+function handleWaCrmFilePick(inp) {
+  const file = inp && inp.files && inp.files[0];
+  if (!file) { clearWaCrmLocalFile(); return; }
+  if (file.size > 10 * 1024 * 1024) {
+    alert('File is larger than 10 MB. Please choose a smaller image or PDF.');
+    inp.value = '';
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    waCrmLocalFile = {
+      dataUrl: reader.result,
+      fileName: file.name,
+      mimetype: file.type || 'application/pdf',
+      isImage: (file.type || '').startsWith('image/')
+    };
+    const info = document.getElementById('waCrmAttachFileInfo');
+    const clr = document.getElementById('waCrmAttachClearBtn');
+    if (info) info.textContent = `${file.name} (${(file.size / 1024).toFixed(0)} KB)`;
+    if (clr) clr.style.display = 'inline-flex';
+  };
+  reader.readAsDataURL(file);
+}
+
+function clearWaCrmLocalFile() {
+  waCrmLocalFile = null;
+  const inp = document.getElementById('waCrmAttachFileInput');
+  const info = document.getElementById('waCrmAttachFileInfo');
+  const clr = document.getElementById('waCrmAttachClearBtn');
+  if (inp) inp.value = '';
+  if (info) info.textContent = '';
+  if (clr) clr.style.display = 'none';
+}
+
+/* ── Saved Sub-Workspace Templates (Modal CRUD) ── */
 function renderWaTemplates() {
   const list = document.getElementById('studioWaTemplatesList');
   if (!list) return;
   if (!subWsData.waTemplates.length) {
-    list.innerHTML = '<div class="studio-muted">No templates yet. Click "+ Add Template" to create one.</div>';
+    list.innerHTML = '<div class="studio-muted">No custom templates yet. Click "+ New Template" or save from the composer.</div>';
     return;
   }
   list.innerHTML = subWsData.waTemplates.map(t => `
     <div class="note-item">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
         <strong>${escapeHtml(t.title)}</strong>
-        <button type="button" class="ws-icon-btn" onclick="deleteWaTemplate('${escapeHtml(t.id)}')" title="Delete">🗑</button>
+        <div style="display:flex; gap:4px;">
+          <button type="button" class="btn btn-ghost" style="padding:2px 8px; font-size:0.72rem;" onclick="useWaTemplate('${escapeHtml(t.id)}')">Use</button>
+          <button type="button" class="ws-icon-btn" onclick="openWaTemplateModal('${escapeHtml(t.id)}')" title="Edit">✏️</button>
+          <button type="button" class="ws-icon-btn" onclick="deleteWaTemplate('${escapeHtml(t.id)}')" title="Delete">🗑</button>
+        </div>
       </div>
-      <div class="studio-muted" style="white-space:pre-wrap;">${escapeHtml(t.body)}</div>
+      <div class="studio-muted" style="white-space:pre-wrap; font-size:0.8rem;">${escapeHtml(t.body)}</div>
     </div>
   `).join('');
 }
-function addWaTemplate() {
-  const title = prompt('Template title (e.g. Zoom Link Reminder):');
-  if (!title || !title.trim()) return;
-  const body = prompt('Message text (you can use {{name}}, {{reg_number}}, {{event_name}}):');
-  if (!body || !body.trim()) return;
-  subWsData.waTemplates.push({ id: 'tpl_' + Date.now(), title: title.trim(), body: body.trim() });
+
+function useWaTemplate(id) {
+  const tpl = subWsData.waTemplates.find(t => t.id === id);
+  if (!tpl) return;
+  const ta = document.getElementById('waCrmMsgInput');
+  if (ta) {
+    ta.value = tpl.body;
+    updateWaCrmPreview();
+    ta.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    showToast(`Loaded "${tpl.title}"`);
+  }
+}
+
+function openWaTemplateModal(editId) {
+  const modal = document.getElementById('waTemplateModal');
+  const titleEl = document.getElementById('waTplModalTitle');
+  const idInp = document.getElementById('waTplEditId');
+  const tInp = document.getElementById('waTplTitleInput');
+  const bInp = document.getElementById('waTplBodyInput');
+  if (!modal) return;
+  if (editId) {
+    const tpl = subWsData.waTemplates.find(t => t.id === editId);
+    if (!tpl) return;
+    titleEl.textContent = '✏️ Edit WhatsApp Template';
+    idInp.value = tpl.id;
+    tInp.value = tpl.title;
+    bInp.value = tpl.body;
+  } else {
+    titleEl.textContent = '📝 New WhatsApp Template';
+    idInp.value = '';
+    tInp.value = '';
+    bInp.value = '';
+  }
+  modal.classList.add('open');
+}
+
+function closeWaTemplateModal() {
+  document.getElementById('waTemplateModal')?.classList.remove('open');
+}
+
+function saveWaTemplateModal() {
+  const editId = document.getElementById('waTplEditId')?.value || '';
+  const title = (document.getElementById('waTplTitleInput')?.value || '').trim();
+  const body = (document.getElementById('waTplBodyInput')?.value || '').trim();
+  if (!title || !body) {
+    alert('Please enter both a template title and message body.');
+    return;
+  }
+  if (editId) {
+    const tpl = subWsData.waTemplates.find(t => t.id === editId);
+    if (tpl) { tpl.title = title; tpl.body = body; }
+  } else {
+    subWsData.waTemplates.push({ id: 'tpl_' + Date.now(), title, body });
+  }
   saveSubWsData();
   renderWaTemplates();
+  closeWaTemplateModal();
+  showToast('Template saved');
 }
-function deleteWaTemplate(id) {
+
+function saveComposerAsTemplate() {
+  const body = (document.getElementById('waCrmMsgInput')?.value || '').trim();
+  openWaTemplateModal();
+  if (body) document.getElementById('waTplBodyInput').value = body;
+}
+
+async function deleteWaTemplate(id) {
+  const ok = await showWaConfirmModal({
+    title: '🗑 Delete Template',
+    bodyHtml: '<p style="margin:0; font-size:0.86rem;">Delete this saved WhatsApp template?</p>',
+    okText: 'Delete',
+    okColor: '#dc2626'
+  });
+  if (!ok) return;
   subWsData.waTemplates = subWsData.waTemplates.filter(t => t.id !== id);
   saveSubWsData();
   renderWaTemplates();
+}
+
+/* ── Safe Bulk Campaign Runner (Throttling + Pause/Stop + History Log) ── */
+function normalizeWaCrmPhone(raw, defaultCc) {
+  const digits = String(raw || '').replace(/[^0-9]/g, '');
+  if (!digits) return '';
+  const cc = String(defaultCc || '').replace(/[^0-9]/g, '');
+  if (digits.length === 10 && cc) return cc + digits;
+  return digits;
+}
+
+function buildWaCrmMediaPayload() {
+  const type = document.getElementById('waCrmAttachType')?.value || 'none';
+  if (type === 'image_url') {
+    const url = (document.getElementById('waCrmAttachUrl')?.value || '').trim();
+    return url ? { imageUrl: url } : {};
+  }
+  if (type === 'doc_url') {
+    const url = (document.getElementById('waCrmAttachUrl')?.value || '').trim();
+    const fileName = (document.getElementById('waCrmAttachFileName')?.value || '').trim() || 'document.pdf';
+    return url ? { documentUrl: url, fileName } : {};
+  }
+  if (type === 'local_file' && waCrmLocalFile) {
+    if (waCrmLocalFile.isImage) return { imageUrl: waCrmLocalFile.dataUrl };
+    return { documentUrl: waCrmLocalFile.dataUrl, fileName: waCrmLocalFile.fileName, mimetype: waCrmLocalFile.mimetype };
+  }
+  return {};
+}
+
+async function waCrmSafeWait(ms, noteEl) {
+  const step = 250;
+  let remaining = ms;
+  while (remaining > 0) {
+    if (waCrmCampaignState.stopRequested) return;
+    while (waCrmCampaignState.paused && !waCrmCampaignState.stopRequested) {
+      if (noteEl) noteEl.textContent = '⏸ Paused — click Resume to continue.';
+      await new Promise(r => setTimeout(r, 300));
+    }
+    if (waCrmCampaignState.stopRequested) return;
+    if (noteEl) noteEl.textContent = `⏳ Safe delay: ${(remaining / 1000).toFixed(1)}s before next message...`;
+    const slice = Math.min(step, remaining);
+    await new Promise(r => setTimeout(r, slice));
+    remaining -= slice;
+  }
+}
+
+async function startWaCrmCampaign() {
+  if (waCrmCampaignState.running) return;
+  const tpl = (document.getElementById('waCrmMsgInput')?.value || '').trim();
+  const mediaPayload = buildWaCrmMediaPayload();
+  if (!tpl && !mediaPayload.imageUrl && !mediaPayload.documentUrl) {
+    alert('Please enter a message or attach an image/PDF first.');
+    return;
+  }
+
+  const dndMap = subWsData.waDnd || {};
+  const targets = waCrmAttendees.filter(a => waCrmSelectedIds.has(a.id) && !dndMap[a.id]);
+  if (!targets.length) {
+    alert('Please select at least one non-DND attendee.');
+    return;
+  }
+
+  const cc = (document.getElementById('waCrmCountryCode')?.value || '91').trim();
+  const minSec = Math.max(1, parseInt(document.getElementById('waCrmDelayMin')?.value, 10) || 3);
+  const maxSec = Math.max(minSec, parseInt(document.getElementById('waCrmDelayMax')?.value, 10) || 7);
+
+  const recRowsHtml = targets.map(a => {
+    const ph = normalizeWaCrmPhone(a.phone, cc);
+    const valid = ph && ph.length >= 10;
+    return `<div style="display:flex; justify-content:space-between; align-items:center; padding:6px 8px; border-bottom:1px solid var(--line-soft); font-size:0.82rem;">
+      <span><strong>${escapeHtml(a.name)}</strong> ${a.reg ? `<span class="studio-muted">(${escapeHtml(a.reg)})</span>` : ''}</span>
+      ${valid
+        ? `<span class="badge-pill green">+${escapeHtml(ph)}</span>`
+        : `<span class="badge-pill red">⚠️ Invalid (${escapeHtml(a.phone || 'empty')})</span>`}
+    </div>`;
+  }).join('');
+
+  const samplePreview = renderWaCrmMessage(tpl, targets[0]);
+  const attachLabel = mediaPayload.documentUrl
+    ? `📄 PDF/Document (${escapeHtml(mediaPayload.fileName || 'document.pdf')})`
+    : (mediaPayload.imageUrl ? '🖼️ Image attachment' : 'Text only');
+
+  const confirmed = await showWaConfirmModal({
+    title: `🚀 Send WhatsApp Campaign (${targets.length})`,
+    okText: `✅ Send Now (${targets.length})`,
+    okColor: '#16a34a',
+    bodyHtml: `
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; font-size:0.78rem;">
+        <span class="badge-pill blue">👥 ${targets.length} recipient${targets.length > 1 ? 's' : ''}</span>
+        <span class="badge-pill">⏳ Safe delay: ${minSec}–${maxSec}s</span>
+        <span class="badge-pill">${attachLabel}</span>
+      </div>
+      <div style="font-size:0.76rem; color:var(--muted); margin-bottom:4px; font-weight:600;">Recipients:</div>
+      <div style="max-height:170px; overflow-y:auto; border:1px solid var(--line); border-radius:8px; background:var(--paper); margin-bottom:12px;">
+        ${recRowsHtml}
+      </div>
+      <div style="font-size:0.76rem; color:var(--muted); margin-bottom:4px; font-weight:600;">Message Preview (for ${escapeHtml(targets[0].name)}):</div>
+      <div class="wa-preview-bubble">${escapeHtml(samplePreview || '(Media only)')}</div>
+    `
+  });
+  if (!confirmed) return;
+
+  waCrmCampaignState = { running: true, paused: false, stopRequested: false };
+
+  const sendBtn = document.getElementById('waCrmSendBtn');
+  const pauseBtn = document.getElementById('waCrmPauseBtn');
+  const stopBtn = document.getElementById('waCrmStopBtn');
+  const noteEl = document.getElementById('waCrmStatusNote');
+  const progWrap = document.getElementById('waCrmProgressWrap');
+  const progFill = document.getElementById('waCrmProgressFill');
+  const progText = document.getElementById('waCrmProgressText');
+  const logBox = document.getElementById('waCrmSendLog');
+
+  if (sendBtn) { sendBtn.disabled = true; sendBtn.textContent = 'Sending...'; }
+  if (pauseBtn) { pauseBtn.style.display = 'inline-flex'; pauseBtn.textContent = '⏸ Pause'; }
+  if (stopBtn) stopBtn.style.display = 'inline-flex';
+  if (progWrap) progWrap.style.display = 'block';
+  if (progFill) progFill.style.width = '0%';
+  if (logBox) logBox.innerHTML = '';
+
+  const apiBase = getStudioWaApiBase();
+  const sessionId = getStudioWaSessionId();
+  let sentCount = 0, failedCount = 0, skippedCount = 0;
+  const recipientResults = [];
+
+  for (let i = 0; i < targets.length; i++) {
+    while (waCrmCampaignState.paused && !waCrmCampaignState.stopRequested) {
+      if (noteEl) noteEl.textContent = '⏸ Paused — click Resume to continue.';
+      await new Promise(r => setTimeout(r, 300));
+    }
+    if (waCrmCampaignState.stopRequested) {
+      if (logBox) logBox.innerHTML += `<div style="color:#b45309;">⏹ Campaign stopped by trainer at ${i}/${targets.length}.</div>`;
+      break;
+    }
+
+    const a = targets[i];
+    const phone = normalizeWaCrmPhone(a.phone, cc);
+    if (noteEl) noteEl.textContent = `📤 Sending ${i + 1}/${targets.length} → ${a.name} (+${phone || 'invalid'})...`;
+    if (sendBtn) sendBtn.textContent = `Sending ${i + 1}/${targets.length}...`;
+
+    if (!phone || phone.length < 10) {
+      skippedCount++;
+      recipientResults.push({ name: a.name, phone: a.phone || '', status: 'skipped' });
+      if (logBox) logBox.innerHTML += `<div style="color:#b45309;">⏭ ${escapeHtml(a.name)}: Skipped (invalid phone: ${escapeHtml(a.phone || 'empty')})</div>`;
+    } else {
+      const rowId = `waLogRow_${i}_${Date.now()}`;
+      if (logBox) {
+        logBox.innerHTML += `<div id="${rowId}" style="color:var(--muted);">⏳ Sending to <strong>${escapeHtml(a.name)}</strong> (+${escapeHtml(phone)})...</div>`;
+        logBox.scrollTop = logBox.scrollHeight;
+      }
+      const text = renderWaCrmMessage(tpl, a);
+      try {
+        const res = await fetch(`${apiBase}/send`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sessionId, to: phone, text, ...mediaPayload })
+        });
+        const data = await res.json();
+        const rowEl = document.getElementById(rowId);
+        if (data.ok) {
+          sentCount++;
+          recipientResults.push({ name: a.name, phone: '+' + phone, status: 'sent' });
+          const nowIso = new Date().toISOString();
+          a.waLastSent = nowIso;
+          if (rowEl) { rowEl.style.color = '#16a34a'; rowEl.innerHTML = `✅ <strong>${escapeHtml(a.name)}</strong> (+${escapeHtml(phone)}): Sent`; }
+          if (window.db && a.id) {
+            window.db.collection('registrations').doc(a.id).update({ wa_last_sent: nowIso }).catch(() => {});
+          }
+        } else {
+          failedCount++;
+          recipientResults.push({ name: a.name, phone: '+' + phone, status: 'failed', error: data.error || 'Failed' });
+          if (rowEl) { rowEl.style.color = '#dc2626'; rowEl.innerHTML = `❌ <strong>${escapeHtml(a.name)}</strong> (+${escapeHtml(phone)}): ${escapeHtml(data.error || 'Failed')}`; }
+        }
+      } catch (err) {
+        failedCount++;
+        recipientResults.push({ name: a.name, phone: '+' + phone, status: 'failed', error: err.message });
+        const rowEl = document.getElementById(rowId);
+        if (rowEl) { rowEl.style.color = '#dc2626'; rowEl.innerHTML = `❌ <strong>${escapeHtml(a.name)}</strong> (+${escapeHtml(phone)}): ${escapeHtml(err.message)}`; }
+      }
+    }
+
+    const pct = Math.round(((i + 1) / targets.length) * 100);
+    if (progFill) progFill.style.width = `${pct}%`;
+    if (progText) progText.textContent = `Progress: ${i + 1}/${targets.length} • Sent: ${sentCount} • Failed: ${failedCount} • Skipped: ${skippedCount}`;
+    if (logBox) logBox.scrollTop = logBox.scrollHeight;
+
+    if (i < targets.length - 1 && !waCrmCampaignState.stopRequested) {
+      const waitMs = (minSec + Math.random() * (maxSec - minSec)) * 1000;
+      await waCrmSafeWait(waitMs, noteEl);
+    }
+  }
+
+  // Record campaign in history
+  subWsData.waLogs = subWsData.waLogs || [];
+  const filterMode = document.getElementById('waCrmFilterMode')?.value || 'all';
+  subWsData.waLogs.unshift({
+    id: 'log_' + Date.now(),
+    at: new Date().toISOString(),
+    audience: filterMode,
+    snippet: (tpl || '[Media attachment]').slice(0, 120),
+    total: targets.length,
+    sent: sentCount,
+    failed: failedCount,
+    skipped: skippedCount,
+    recipients: recipientResults
+  });
+  if (subWsData.waLogs.length > 50) subWsData.waLogs = subWsData.waLogs.slice(0, 50);
+  saveSubWsData();
+  renderWaCrmHistory();
+  renderWaCrmAudienceList();
+
+  waCrmCampaignState = { running: false, paused: false, stopRequested: false };
+  if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = `🚀 Send Campaign (${waCrmSelectedIds.size})`; }
+  if (pauseBtn) pauseBtn.style.display = 'none';
+  if (stopBtn) stopBtn.style.display = 'none';
+  if (noteEl) noteEl.textContent = `Done — ${sentCount} sent, ${failedCount} failed, ${skippedCount} skipped.`;
+}
+
+function togglePauseWaCrmCampaign() {
+  if (!waCrmCampaignState.running) return;
+  waCrmCampaignState.paused = !waCrmCampaignState.paused;
+  const pauseBtn = document.getElementById('waCrmPauseBtn');
+  if (pauseBtn) pauseBtn.textContent = waCrmCampaignState.paused ? '▶ Resume' : '⏸ Pause';
+}
+
+function stopWaCrmCampaign() {
+  if (!waCrmCampaignState.running) return;
+  waCrmCampaignState.stopRequested = true;
+  waCrmCampaignState.paused = false;
+}
+
+function renderWaCrmHistory() {
+  const el = document.getElementById('waCrmHistoryList');
+  if (!el) return;
+  const logs = subWsData.waLogs || [];
+  if (!logs.length) {
+    el.innerHTML = '<div class="studio-muted">No campaigns sent yet from this sub-workspace.</div>';
+    return;
+  }
+  el.innerHTML = logs.map(l => {
+    const recHtml = Array.isArray(l.recipients) && l.recipients.length
+      ? `<details style="margin-top:6px; font-size:0.75rem;">
+           <summary style="cursor:pointer; color:var(--emerald); font-weight:600;">👥 View Recipients (${l.recipients.length})</summary>
+           <div style="margin-top:4px; padding-left:6px; border-left:2px solid var(--line);">
+             ${l.recipients.map(r => `<div>${r.status === 'sent' ? '✅' : (r.status === 'skipped' ? '⏭' : '❌')} <strong>${escapeHtml(r.name)}</strong> (${escapeHtml(r.phone || 'no phone')})${r.error ? ' — ' + escapeHtml(r.error) : ''}</div>`).join('')}
+           </div>
+         </details>`
+      : '';
+    return `
+    <div class="note-item">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
+        <span style="font-size:0.76rem; color:var(--muted);">
+          ${l.scheduled ? '<span class="badge-pill blue" style="margin-right:4px;">⏰ Scheduled</span>' : ''}${escapeHtml(new Date(l.at).toLocaleString())}
+        </span>
+        <div style="display:flex; gap:4px;">
+          <span class="badge-pill green">✅ ${l.sent}</span>
+          ${l.failed ? `<span class="badge-pill red">❌ ${l.failed}</span>` : ''}
+          ${l.skipped ? `<span class="badge-pill amber">⏭ ${l.skipped}</span>` : ''}
+        </div>
+      </div>
+      <div style="font-size:0.8rem; white-space:pre-wrap;">${escapeHtml(l.snippet)}</div>
+      ${l.error ? `<div style="color:#dc2626; font-size:0.75rem; margin-top:4px;">⚠️ ${escapeHtml(l.error)}</div>` : ''}
+      ${recHtml}
+    </div>
+  `;
+  }).join('');
+}
+
+async function clearWaCrmLogs() {
+  const ok = await showWaConfirmModal({
+    title: '🗑 Clear Campaign History',
+    bodyHtml: '<p style="margin:0; font-size:0.86rem;">Clear all sent campaign logs for this sub-workspace?</p>',
+    okText: 'Clear Log',
+    okColor: '#dc2626'
+  });
+  if (!ok) return;
+  subWsData.waLogs = [];
+  saveSubWsData();
+  renderWaCrmHistory();
+}
+
+/* ── Server-Side Scheduled Campaigns ── */
+function toLocalDatetimeInputValue(date) {
+  const pad = n => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function setWaSchedulePreset(preset) {
+  const inp = document.getElementById('waScheduleDateTime');
+  if (!inp) return;
+  const d = new Date();
+  if (preset === 'tomorrow9') {
+    d.setDate(d.getDate() + 1);
+    d.setHours(9, 0, 0, 0);
+  } else {
+    d.setMinutes(d.getMinutes() + Number(preset || 15));
+  }
+  inp.value = toLocalDatetimeInputValue(d);
+}
+
+function openWaScheduleModal() {
+  const tpl = (document.getElementById('waCrmMsgInput')?.value || '').trim();
+  const mediaPayload = buildWaCrmMediaPayload();
+  if (!tpl && !mediaPayload.imageUrl && !mediaPayload.documentUrl) {
+    showWaConfirmModal({ title: 'Message Required', bodyHtml: '<p style="margin:0;">Please enter a message or attach an image/PDF before scheduling.</p>', okText: 'OK', showCancel: false });
+    return;
+  }
+  const dndMap = subWsData.waDnd || {};
+  const targets = waCrmAttendees.filter(a => waCrmSelectedIds.has(a.id) && !dndMap[a.id]);
+  if (!targets.length) {
+    showWaConfirmModal({ title: 'No Recipients Selected', bodyHtml: '<p style="margin:0;">Please select at least one non-DND attendee on the right first.</p>', okText: 'OK', showCancel: false });
+    return;
+  }
+
+  setWaSchedulePreset(15);
+  const cc = (document.getElementById('waCrmCountryCode')?.value || '91').trim();
+  const recRows = targets.map(a => {
+    const ph = normalizeWaCrmPhone(a.phone, cc);
+    const valid = ph && ph.length >= 10;
+    return `<div style="display:flex; justify-content:space-between; align-items:center; padding:5px 8px; border-bottom:1px solid var(--line-soft); font-size:0.8rem;">
+      <span><strong>${escapeHtml(a.name)}</strong></span>
+      ${valid ? `<span class="badge-pill green">+${escapeHtml(ph)}</span>` : `<span class="badge-pill red">⚠️ Invalid</span>`}
+    </div>`;
+  }).join('');
+  const samplePreview = renderWaCrmMessage(tpl, targets[0]);
+  const summaryBox = document.getElementById('waScheduleSummaryBox');
+  if (summaryBox) {
+    summaryBox.innerHTML = `
+      <div style="font-size:0.76rem; color:var(--muted); margin-bottom:4px; font-weight:600;">Recipients (${targets.length}):</div>
+      <div style="max-height:130px; overflow-y:auto; border:1px solid var(--line); border-radius:8px; background:var(--paper); margin-bottom:10px;">${recRows}</div>
+      <div style="font-size:0.76rem; color:var(--muted); margin-bottom:4px; font-weight:600;">Preview (for ${escapeHtml(targets[0].name)}):</div>
+      <div class="wa-preview-bubble">${escapeHtml(samplePreview || '(Media only)')}</div>
+    `;
+  }
+  document.getElementById('waScheduleModal')?.classList.add('open');
+}
+
+function closeWaScheduleModal() {
+  document.getElementById('waScheduleModal')?.classList.remove('open');
+}
+
+async function confirmWaScheduleCampaign() {
+  const dtVal = document.getElementById('waScheduleDateTime')?.value || '';
+  if (!dtVal) {
+    showToast('Please select a date & time');
+    return;
+  }
+  const sendDate = new Date(dtVal);
+  if (isNaN(sendDate.getTime())) {
+    showToast('Invalid date/time');
+    return;
+  }
+
+  const tpl = (document.getElementById('waCrmMsgInput')?.value || '').trim();
+  const mediaPayload = buildWaCrmMediaPayload();
+  const dndMap = subWsData.waDnd || {};
+  const targets = waCrmAttendees.filter(a => waCrmSelectedIds.has(a.id) && !dndMap[a.id]);
+  const cc = (document.getElementById('waCrmCountryCode')?.value || '91').trim();
+  const minSec = Math.max(1, parseInt(document.getElementById('waCrmDelayMin')?.value, 10) || 3);
+  const maxSec = Math.max(minSec, parseInt(document.getElementById('waCrmDelayMax')?.value, 10) || 7);
+
+  const recipients = targets.map(a => ({
+    name: a.name,
+    phone: normalizeWaCrmPhone(a.phone, cc),
+    text: renderWaCrmMessage(tpl, a)
+  }));
+
+  const btn = document.getElementById('waScheduleConfirmBtn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Scheduling...'; }
+
+  try {
+    const res = await fetch(`${getStudioWaApiBase()}/schedules`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sessionId: getStudioWaSessionId(),
+        subWsKey: typeof FS_STORE_KEY !== 'undefined' ? FS_STORE_KEY : '',
+        sendAt: sendDate.toISOString(),
+        delayMinSec: minSec,
+        delayMaxSec: maxSec,
+        snippet: (tpl || '[Media attachment]').slice(0, 120),
+        media: Object.keys(mediaPayload).length ? mediaPayload : null,
+        recipients
+      })
+    });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || 'Failed to schedule');
+    closeWaScheduleModal();
+    showToast(`Scheduled for ${sendDate.toLocaleString()}`);
+    loadWaSchedules();
+  } catch (err) {
+    showWaConfirmModal({
+      title: 'Schedule Failed',
+      bodyHtml: `<p style="margin:0; color:#dc2626;">${escapeHtml(err.message)}</p>`,
+      okText: 'OK',
+      okColor: '#dc2626',
+      showCancel: false
+    });
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '⏰ Schedule Delivery'; }
+  }
+}
+
+async function loadWaSchedules(silent) {
+  const el = document.getElementById('waCrmSchedulesList');
+  if (!el) return;
+  try {
+    const apiBase = getStudioWaApiBase();
+    const res = await fetch(`${apiBase}/schedules?sessionId=${encodeURIComponent(getStudioWaSessionId())}`);
+    const data = await res.json();
+    const allList = (data && data.schedules) || [];
+
+    // Auto-move completed/failed schedules into Sent Campaign History and clean from schedule queue
+    subWsData.waLogs = subWsData.waLogs || [];
+    let logsUpdated = false;
+    const finishedJobs = allList.filter(j => j.status === 'completed' || j.status === 'failed');
+    for (const j of finishedJobs) {
+      if (!j.subWsKey || j.subWsKey === FS_STORE_KEY) {
+        if (!subWsData.waLogs.some(l => l.id === j.id)) {
+          subWsData.waLogs.unshift({
+            id: j.id,
+            at: j.completedAt || j.sendAt || new Date().toISOString(),
+            audience: 'scheduled',
+            scheduled: true,
+            snippet: j.snippet || '[Media attachment]',
+            total: j.total || (j.recipients ? j.recipients.length : 0),
+            sent: j.sent || 0,
+            failed: j.failed || 0,
+            skipped: j.skipped || 0,
+            error: j.error || '',
+            recipients: (j.recipients || []).map(r => ({
+              name: r.name,
+              phone: r.phone ? (String(r.phone).startsWith('+') ? r.phone : '+' + r.phone) : '',
+              status: r.status,
+              error: r.error || ''
+            }))
+          });
+          logsUpdated = true;
+        }
+        // Remove finished schedule from active queue on server
+        fetch(`${apiBase}/schedules/${encodeURIComponent(j.id)}`, { method: 'DELETE' }).catch(() => {});
+      }
+    }
+    if (logsUpdated) {
+      if (subWsData.waLogs.length > 50) subWsData.waLogs = subWsData.waLogs.slice(0, 50);
+      saveSubWsData();
+      renderWaCrmHistory();
+    }
+
+    // Only display pending / currently sending schedules in the Scheduled Campaigns card
+    const list = allList.filter(j => j.status === 'scheduled' || j.status === 'sending');
+    if (!list.length) {
+      el.innerHTML = '<div class="studio-muted">No upcoming scheduled campaigns. Click <strong>📅 Schedule</strong> in the composer above to schedule one.</div>';
+      return;
+    }
+    el.innerHTML = list.map(j => {
+      const statusBadge = j.status === 'scheduled' ? '<span class="badge-pill blue">⏰ Scheduled</span>'
+        : '<span class="badge-pill amber">📤 Sending...</span>';
+      const recHtml = (j.recipients || []).map(r =>
+        `<div>${r.status === 'sent' ? '✅' : (r.status === 'pending' ? '⏳' : (r.status === 'skipped' ? '⏭' : '❌'))} <strong>${escapeHtml(r.name)}</strong> (+${escapeHtml(r.phone || 'invalid')})${r.error ? ' — ' + escapeHtml(r.error) : ''}</div>`
+      ).join('');
+      return `
+        <div class="note-item">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:4px;">
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              ${statusBadge}
+              <strong style="font-size:0.8rem;">📅 ${escapeHtml(new Date(j.sendAt).toLocaleString())}</strong>
+              <span class="studio-muted" style="font-size:0.74rem;">(${j.total} recipient${j.total > 1 ? 's' : ''})</span>
+            </div>
+            <button type="button" class="btn btn-ghost" style="padding:2px 8px; font-size:0.72rem; color:#dc2626;" onclick="cancelWaSchedule('${escapeHtml(j.id)}', 'Cancel')">Cancel</button>
+          </div>
+          <div style="font-size:0.8rem; white-space:pre-wrap;">${escapeHtml(j.snippet)}</div>
+          <details style="margin-top:6px; font-size:0.75rem;">
+            <summary style="cursor:pointer; color:var(--emerald); font-weight:600;">👥 View Recipients (${(j.recipients || []).length})</summary>
+            <div style="margin-top:4px; padding-left:6px; border-left:2px solid var(--line);">${recHtml}</div>
+          </details>
+        </div>
+      `;
+    }).join('');
+  } catch (e) {
+    if (!silent) el.innerHTML = '<div class="studio-muted">Could not load scheduled campaigns (server offline).</div>';
+  }
+}
+
+async function cancelWaSchedule(id, actionLabel) {
+  const ok = await showWaConfirmModal({
+    title: `${actionLabel} Scheduled Campaign`,
+    bodyHtml: `<p style="margin:0; font-size:0.86rem;">Are you sure you want to ${actionLabel.toLowerCase()} this scheduled campaign?</p>`,
+    okText: actionLabel,
+    okColor: '#dc2626'
+  });
+  if (!ok) return;
+  try {
+    await fetch(`${getStudioWaApiBase()}/schedules/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    loadWaSchedules();
+    showToast(`Schedule ${actionLabel.toLowerCase()}ed`);
+  } catch (e) {
+    showToast('Failed to update schedule');
+  }
 }
 
 /* ── 3. LMS & Study Material Tab + Storage ── */
@@ -5162,7 +6470,7 @@ async function loadAttendanceAttendees() {
       const d = doc.data();
       const raw = d.data || {};
       const nameKey = Object.keys(raw).find(k => /name/i.test(k) && !/event/i.test(k));
-      const phoneKey = Object.keys(raw).find(k => /phone|mobile|whatsapp|contact|tel/i.test(k));
+      const phoneKey = detectPhoneKey(raw);
       attAttendeesCache.push({
         id: doc.id,
         reg: d.reg_number || '',

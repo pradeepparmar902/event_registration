@@ -1184,14 +1184,26 @@
     let waEventSource = null;
     let waTargetIndices = [];
 
-    function getWaBaseUrl() {
-        return (localStorage.getItem('wa_connector_url') || 'http://localhost:5050').replace(/\/+$/, '');
+    function getWaApiBase() {
+        const custom = (localStorage.getItem('wa_custom_api_url') || '').trim().replace(/\/+$/, '');
+        if (custom) {
+            return /\/api(\/whatsapp)?$/i.test(custom) ? custom : `${custom}/api`;
+        }
+        if (window.location && /^https?:$/i.test(window.location.protocol)) {
+            return `${window.location.origin}/api/whatsapp`;
+        }
+        return 'http://localhost:4000/api/whatsapp';
+    }
+
+    function getWaSessionId() {
+        return localStorage.getItem('wa_session_id') || 'default';
     }
 
     function saveWaUrl() {
         const inp = document.getElementById('waUrlInput');
-        const val = (inp.value || 'http://localhost:5050').trim().replace(/\/+$/, '');
-        localStorage.setItem('wa_connector_url', val);
+        const val = (inp ? inp.value : '').trim().replace(/\/+$/, '');
+        if (val) localStorage.setItem('wa_custom_api_url', val);
+        else localStorage.removeItem('wa_custom_api_url');
         checkWaStatus();
     }
 
@@ -1218,7 +1230,7 @@
         } else if (status === 'offline') {
             dot.classList.add('offline');
             lbl.textContent = 'WA: Offline';
-            if (modalStatus) modalStatus.textContent = 'Connector offline (start port 5050)';
+            if (modalStatus) modalStatus.textContent = 'WhatsApp engine unreachable';
             if (discBtn) discBtn.style.display = 'none';
             if (connBtn) connBtn.style.display = 'inline-block';
         } else {
@@ -1231,7 +1243,7 @@
 
     async function checkWaStatus() {
         try {
-            const res = await fetch(`${getWaBaseUrl()}/api/status?sessionId=default`);
+            const res = await fetch(`${getWaApiBase()}/status?sessionId=${encodeURIComponent(getWaSessionId())}`);
             const data = await res.json();
             updateWaHeaderUI(data.status, data.phone);
             if (data.status === 'connected') {
@@ -1249,7 +1261,8 @@
     }
 
     function openWaConnectModal() {
-        document.getElementById('waUrlInput').value = getWaBaseUrl();
+        document.getElementById('waUrlInput').value = localStorage.getItem('wa_custom_api_url') || '';
+        document.getElementById('waUrlInput').placeholder = 'Built-in (automatic)';
         document.getElementById('waConnectModal').classList.add('open');
         checkWaStatus();
     }
@@ -1265,14 +1278,16 @@
     async function connectWaSession() {
         const box = document.getElementById('waQrBox');
         box.innerHTML = '<div style="color:var(--muted); font-size:0.84rem;">Initializing WhatsApp session & generating QR...</div>';
+        const apiBase = getWaApiBase();
+        const sessionId = getWaSessionId();
         try {
-            await fetch(`${getWaBaseUrl()}/api/connect`, {
+            await fetch(`${apiBase}/connect`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ sessionId: 'default' })
+                body: JSON.stringify({ sessionId })
             });
             if (waEventSource) waEventSource.close();
-            waEventSource = new EventSource(`${getWaBaseUrl()}/api/qr-stream?sessionId=default`);
+            waEventSource = new EventSource(`${apiBase}/qr-stream?sessionId=${encodeURIComponent(sessionId)}`);
             waEventSource.onmessage = (ev) => {
                 try {
                     const msg = JSON.parse(ev.data);
@@ -1284,11 +1299,13 @@
                         if (msg.status === 'connected') {
                             box.innerHTML = `<div style="color:#16a34a; font-weight:600;">✅ WhatsApp Connected (${msg.phone ? '+' + msg.phone : 'Active'})</div>`;
                         }
+                    } else if (msg.type === 'error' && msg.error) {
+                        box.innerHTML = `<div style="color:#dc2626; font-size:0.84rem;">Error: ${escH(msg.error)}</div>`;
                     }
                 } catch (err) {}
             };
         } catch (e) {
-            box.innerHTML = `<div style="color:#dc2626; font-size:0.84rem;">Could not reach connector at ${escH(getWaBaseUrl())}. Make sure <code>node server.js</code> is running.</div>`;
+            box.innerHTML = `<div style="color:#dc2626; font-size:0.84rem;">Could not reach WhatsApp engine at ${escH(apiBase)}.</div>`;
             updateWaHeaderUI('offline', null);
         }
     }
@@ -1296,10 +1313,10 @@
     async function disconnectWa() {
         if (!confirm('Disconnect WhatsApp session?')) return;
         try {
-            await fetch(`${getWaBaseUrl()}/api/disconnect`, {
+            await fetch(`${getWaApiBase()}/disconnect`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ sessionId: 'default' })
+                body: JSON.stringify({ sessionId: getWaSessionId() })
             });
             document.getElementById('waQrBox').innerHTML = '<div style="color:var(--muted); font-size:0.84rem;">Disconnected. Click "Connect / Show QR" to link again.</div>';
             updateWaHeaderUI('disconnected', null);
@@ -1324,7 +1341,7 @@
             const opt = document.createElement('option');
             opt.value = k;
             opt.textContent = k;
-            if (/phone|mobile|whatsapp|contact|tel/i.test(k) && detectedCol === (colOrder[0] || '')) {
+            if (!/_raw$/i.test(k) && /\b(phone|mobile|whatsapp|contact|tel|telephone)\b/i.test(k) && detectedCol === (colOrder[0] || '')) {
                 detectedCol = k;
             }
             phoneSel.appendChild(opt);
@@ -1430,7 +1447,8 @@
         logBox.innerHTML = '';
         btn.disabled = true;
 
-        const baseUrl = getWaBaseUrl();
+        const apiBase = getWaApiBase();
+        const sessionId = getWaSessionId();
         let sentCount = 0;
 
         for (let i = 0; i < waTargetIndices.length; i++) {
@@ -1448,11 +1466,11 @@
 
             const text = renderWaMessage(tpl, idx);
             try {
-                const res = await fetch(`${baseUrl}/api/send`, {
+                const res = await fetch(`${apiBase}/send`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        sessionId: 'default',
+                        sessionId,
                         to: phone,
                         text,
                         ...(imageUrl ? { imageUrl } : {})
