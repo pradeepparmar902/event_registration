@@ -452,11 +452,15 @@
             </div>
 
             <div style="font-size:0.78rem; font-weight:600; color:var(--muted); margin-top:8px;">Quick Trainer Templates:</div>
-            <div class="wa-chips">
+            <div class="wa-chips" id="waQuickTemplateChips">
                 <span class="wa-chip tpl" onclick="applyWaTemplate('confirm')">✔ Confirmation</span>
                 <span class="wa-chip tpl" onclick="applyWaTemplate('details')">📅 Session Details</span>
                 <span class="wa-chip tpl" onclick="applyWaTemplate('material')">📚 Study Material</span>
                 <span class="wa-chip tpl" onclick="applyWaTemplate('thanks')">🙏 Thank You</span>
+            </div>
+            <div id="waCustomTemplateWrap" style="display:none; margin-top:6px;">
+                <div style="font-size:0.76rem; font-weight:600; color:var(--muted);">Saved Sub-Workspace Templates:</div>
+                <div class="wa-chips" id="waCustomTemplateChips"></div>
             </div>
 
             <div class="edit-field-row" style="margin-bottom:6px;">
@@ -525,8 +529,9 @@
                 const ev = eventDoc.data();
                 document.getElementById('eventName').textContent = ev.formTitle || ev.name || 'Untitled Event';
                 document.getElementById('eventMeta').textContent = (ev.eventDate || '') + (ev.venue ? ' - ' + ev.venue : '');
-                // Save field definitions for the Edit modal
+                // Save field definitions & synced WhatsApp templates
                 eventFields = ev.fields || [];
+                window.syncedWaTemplates = Array.isArray(ev.waTemplates) ? ev.waTemplates : [];
             }
 
             const snapshot = await db.collection('registrations').where('event_slug', '==', slug).get();
@@ -596,9 +601,45 @@
         if (dot) dot.style.background = colors[newStatus] || '#94a3b8';
         try {
             await db.collection('registrations').doc(docId).update({ status: newStatus });
+            showStatusNotifyToast(idx, newStatus);
         } catch(e) {
             alert('Failed to save status: ' + e.message);
         }
+    }
+
+    let _statusToastTimer = null;
+    function showStatusNotifyToast(idx, newStatus) {
+        let bar = document.getElementById('statusNotifyToast');
+        if (!bar) {
+            bar = document.createElement('div');
+            bar.id = 'statusNotifyToast';
+            bar.style.cssText = 'position:fixed; bottom:20px; right:20px; z-index:9999; background:#0f172a; color:#fff; padding:10px 14px; border-radius:10px; box-shadow:0 10px 25px rgba(15,23,42,0.28); display:flex; align-items:center; gap:10px; font-size:0.83rem;';
+            document.body.appendChild(bar);
+        }
+        const entry = entries[idx] || {};
+        const name = resolveAttendeeName(entry);
+        bar.innerHTML = `
+            <span>Status → <strong>${escH(newStatus)}</strong> (${escH(name)})</span>
+            <button type="button" class="btn btn-sm" style="background:#16a34a; color:#fff; padding:4px 10px; font-size:0.78rem;" onclick="notifyStatusChange(${idx}, '${escH(newStatus)}')">💬 Notify Student</button>
+            <button type="button" style="background:none; border:none; color:#94a3b8; cursor:pointer; font-size:0.95rem;" onclick="document.getElementById('statusNotifyToast').style.display='none'">✕</button>
+        `;
+        bar.style.display = 'flex';
+        if (_statusToastTimer) clearTimeout(_statusToastTimer);
+        _statusToastTimer = setTimeout(() => { if (bar) bar.style.display = 'none'; }, 10000);
+    }
+
+    function notifyStatusChange(idx, newStatus) {
+        const bar = document.getElementById('statusNotifyToast');
+        if (bar) bar.style.display = 'none';
+        const statusMessages = {
+            Approved: `Hi {{name}}, great news! 🎉 Your registration (#{{reg_number}}) for *{{event_name}}* has been *Approved*!\n🔗 Student Portal: {{portal_link}}`,
+            Disapproved: `Hi {{name}}, regarding your registration (#{{reg_number}}) for *{{event_name}}* — unfortunately it could not be approved at this time. Please reply if you have any questions.`,
+            'Need Info': `Hi {{name}}, we need a quick detail to complete your registration (#{{reg_number}}) for *{{event_name}}*. Please reply to this message so we can confirm your seat!`,
+            Pending: `Hi {{name}}, your registration (#{{reg_number}}) for *{{event_name}}* is currently *Pending*. We'll update you shortly!`
+        };
+        openWaSendModal([idx]);
+        document.getElementById('waMsgInput').value = statusMessages[newStatus] || statusMessages.Approved;
+        updateWaPreview();
     }
 
     /* ── Save remarks to Firestore ── */
@@ -1350,8 +1391,24 @@
 
         // Build merge tag chips
         const tagBox = document.getElementById('waMergeTags');
-        const tags = ['name', 'reg_number', 'event_name', 'status', ...colOrder.filter(k => k !== 'Registration Number' && k !== 'Timestamp')];
+        const tags = ['name', 'reg_number', 'event_name', 'portal_link', 'status', ...colOrder.filter(k => k !== 'Registration Number' && k !== 'Timestamp')];
         tagBox.innerHTML = [...new Set(tags)].map(t => `<span class="wa-chip" onclick="insertWaTag('${escH(t)}')">{{${escH(t)}}}</span>`).join('');
+
+        // Render synced sub-workspace custom templates
+        const customTpls = Array.isArray(window.syncedWaTemplates) ? window.syncedWaTemplates : [];
+        const customWrap = document.getElementById('waCustomTemplateWrap');
+        const customChips = document.getElementById('waCustomTemplateChips');
+        if (customWrap && customChips) {
+            if (customTpls.length) {
+                customWrap.style.display = 'block';
+                customChips.innerHTML = customTpls.map((t, i) =>
+                    `<span class="wa-chip tpl" onclick="applySyncedWaTemplate(${i})">📝 ${escH(t.title)}</span>`
+                ).join('');
+            } else {
+                customWrap.style.display = 'none';
+                customChips.innerHTML = '';
+            }
+        }
 
         if (!document.getElementById('waMsgInput').value.trim()) {
             applyWaTemplate('confirm');
@@ -1382,6 +1439,14 @@
         updateWaPreview();
     }
 
+    function applySyncedWaTemplate(idx) {
+        const list = Array.isArray(window.syncedWaTemplates) ? window.syncedWaTemplates : [];
+        const tpl = list[idx];
+        if (!tpl) return;
+        document.getElementById('waMsgInput').value = tpl.body || '';
+        updateWaPreview();
+    }
+
     function insertWaTag(tag) {
         const ta = document.getElementById('waMsgInput');
         const start = ta.selectionStart || ta.value.length;
@@ -1402,11 +1467,13 @@
         const entry = entries[idx] || {};
         const evName = document.getElementById('eventName').textContent || '';
         const evMeta = document.getElementById('eventMeta').textContent || '';
+        const portalLink = `${window.location.origin}${window.location.pathname.replace(/[^/]*$/, '')}portal.html?slug=${encodeURIComponent(slug || '')}`;
         const map = {
             name: resolveAttendeeName(entry),
             reg_number: entry['Registration Number'] || '',
             event_name: evName,
             event_meta: evMeta,
+            portal_link: portalLink,
             status: entryStatuses[idx] || 'Pending'
         };
         return template.replace(/\{\{\s*([^}]+?)\s*\}\}/g, (_, key) => {

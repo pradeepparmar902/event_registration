@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/18.2.1/css/intlTelInput.css">
 <style>
   .iti { width: 100%; }
@@ -974,7 +975,11 @@
               <option value="image_url">Image URL</option>
               <option value="doc_url">PDF / Document URL</option>
               <option value="local_file">Upload Local Image / PDF</option>
+              <option value="student_cert">🎓 Personalized Student Certificate (PDF)</option>
             </select>
+          </div>
+          <div id="waCrmAttachCertNote" style="display:none; font-size:0.76rem; color:#15803d; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:6px; padding:6px 9px; margin-bottom:4px;">
+            🎓 Auto-generates a <strong>personalized PDF Certificate</strong> (Name, Course, Reg #, Date &amp; Signature from LMS Certificate Settings) for each recipient automatically!
           </div>
           <div id="waCrmAttachUrlRow" style="display:none; gap:8px; flex-wrap:wrap;">
             <input type="text" id="waCrmAttachUrl" placeholder="https://example.com/brochure.pdf" style="flex:1; min-width:200px; margin:0; font-size:0.82rem;">
@@ -1104,6 +1109,8 @@
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           <button type="button" class="btn btn-outline" style="padding:5px 10px; font-size:0.78rem;" onclick="copySelectedPortalUrl()">📋 Copy Link</button>
+          <button type="button" class="btn" style="padding:5px 10px; font-size:0.78rem; background:#16a34a;" onclick="shareLmsPortalAccess()" title="Send Student LMS Portal link &amp; login details via WhatsApp &amp; Email">📣 Share Portal Access</button>
+          <button type="button" class="btn btn-outline" style="padding:5px 10px; font-size:0.78rem; border-color:#7c3aed; color:#6d28d9;" onclick="launchSendCertificatesCampaign()" title="Generate &amp; send personalized PDF certificates to students via WhatsApp &amp; Email">🎓 Send PDF Certificates</button>
           <a id="lmsPortalOpenLink" href="#" target="_blank" class="btn" style="padding:5px 12px; font-size:0.78rem; text-decoration:none; background:#0284c7;">↗ Open Portal</a>
         </div>
       </div>
@@ -1353,6 +1360,23 @@
       <button type="button" class="btn btn-ghost" onclick="closeWaScheduleModal()">Cancel</button>
       <button type="button" class="btn" id="waScheduleConfirmBtn" style="background:#2563eb;" onclick="confirmWaScheduleCampaign()">⏰ Schedule Delivery</button>
     </div>
+  </div>
+</div>
+
+<!-- Reusable Styled In-App Input Modal (replaces browser prompt()) -->
+<div class="ws-modal-backdrop" id="appInputModal">
+  <div class="ws-modal" style="max-width:480px; width:94%;">
+    <div class="ws-modal-head">
+      <h3 id="appInputModalTitle">Enter Details</h3>
+      <button type="button" class="ws-icon-btn" style="font-size:1.1rem;" onclick="resolveAppInputModal(null)">✕</button>
+    </div>
+    <form id="appInputModalForm" onsubmit="submitAppInputModal(event)">
+      <div class="ws-modal-body" id="appInputModalBody" style="max-height:65vh; overflow-y:auto;"></div>
+      <div class="ws-modal-foot" style="display:flex; justify-content:flex-end; gap:8px; padding:12px 18px; border-top:1px solid var(--line);">
+        <button type="button" class="btn btn-ghost" onclick="resolveAppInputModal(null)">Cancel</button>
+        <button type="submit" class="btn" id="appInputModalOkBtn" style="background:#2563eb;">Save</button>
+      </div>
+    </form>
   </div>
 </div>
 
@@ -2332,13 +2356,18 @@ function reloadActiveStoreAndUI() {
   syncToFirestore();
 }
 
-function createNewWorkspace() {
-  const name = prompt("Enter new trainer / workspace name:");
-  if (name && name.trim()) {
+async function createNewWorkspace() {
+  const vals = await showAppInputModal({
+    title: '➕ Create New Workspace',
+    okText: 'Create Workspace',
+    okColor: '#16a34a',
+    fields: [{ name: 'name', label: 'Trainer / Workspace Name', placeholder: 'e.g. Leadership Bootcamp', required: true }]
+  });
+  if (vals && vals.name && vals.name.trim()) {
       const newId = 'ws_' + Date.now();
       workspaces.push({
         id: newId,
-        name: name.trim(),
+        name: vals.name.trim(),
         ownerUid: currentUser ? currentUser.uid : null,
         ownerEmail: currentUser ? (currentUser.email || currentUser.phoneNumber || '') : '',
         subWorkspaces: [{id: 'main', name: 'General'}]
@@ -2430,13 +2459,17 @@ function saveWsSettings() {
   showToast('Workspace settings saved!');
 }
 
-function renameWorkspace(targetId) {
+async function renameWorkspace(targetId) {
   const id = targetId || activeWsId;
   const currentWs = workspaces.find(w => w.id === id);
   if (!currentWs) return;
-  const name = prompt("Rename workspace:", currentWs.name);
-  if (name && name.trim()) {
-      currentWs.name = name.trim();
+  const vals = await showAppInputModal({
+    title: '✏️ Rename Workspace',
+    okText: 'Rename',
+    fields: [{ name: 'name', label: 'Workspace Name', value: currentWs.name, required: true }]
+  });
+  if (vals && vals.name && vals.name.trim()) {
+      currentWs.name = vals.name.trim();
       localStorage.setItem('form_workspaces', JSON.stringify(workspaces));
       renderWorkspaceSelect();
       syncToFirestore();
@@ -2451,27 +2484,36 @@ function switchWorkspace(targetId) {
   reloadActiveStoreAndUI();
 }
 
-function createNewSubWorkspace() {
+async function createNewSubWorkspace() {
   const ws = workspaces.find(w => w.id === activeWsId);
   if (!ws) return;
-  const name = prompt(`Enter new sub-workspace name under "${ws.name}" (e.g. Batch 1, Module 2):`);
-  if (name && name.trim()) {
+  const vals = await showAppInputModal({
+    title: `➕ New Sub-Workspace (${ws.name})`,
+    okText: 'Create',
+    okColor: '#16a34a',
+    fields: [{ name: 'name', label: 'Sub-Workspace / Batch Name', placeholder: 'e.g. Batch 1, April Cohort', required: true }]
+  });
+  if (vals && vals.name && vals.name.trim()) {
       const newSubId = 'sub_' + Date.now();
-      ws.subWorkspaces.push({id: newSubId, name: name.trim()});
+      ws.subWorkspaces.push({id: newSubId, name: vals.name.trim()});
       activeSubWsId = newSubId;
       reloadActiveStoreAndUI();
   }
 }
 
-function renameSubWorkspace(targetSubId) {
+async function renameSubWorkspace(targetSubId) {
   const ws = workspaces.find(w => w.id === activeWsId);
   if (!ws) return;
   const id = targetSubId || activeSubWsId;
   const sub = ws.subWorkspaces.find(s => s.id === id);
   if (!sub) return;
-  const name = prompt("Rename sub-workspace:", sub.name);
-  if (name && name.trim()) {
-      sub.name = name.trim();
+  const vals = await showAppInputModal({
+    title: '✏️ Rename Sub-Workspace',
+    okText: 'Rename',
+    fields: [{ name: 'name', label: 'Sub-Workspace Name', value: sub.name, required: true }]
+  });
+  if (vals && vals.name && vals.name.trim()) {
+      sub.name = vals.name.trim();
       localStorage.setItem('form_workspaces', JSON.stringify(workspaces));
       renderWorkspaceSelect();
       syncToFirestore();
@@ -3376,6 +3418,7 @@ async function saveSubWsData() {
           subWorkspaceName: sub ? sub.name : '',
           lmsModules: publicLms,
           publicNotes: subWsData.publicNotes || [],
+          waTemplates: subWsData.waTemplates || [],
           certConfig: subWsData.certConfig || defaultCertConfig(),
           brandConfig: subWsData.brandConfig || defaultBrandConfig()
         }, { merge: true })
@@ -3763,6 +3806,63 @@ function switchWaGuideTab(tab) {
     b.style.color = active ? '#fff' : '';
     b.style.borderColor = active ? '#2563eb' : '';
   });
+}
+
+let _appInputResolver = null;
+let _appInputFields = [];
+function showAppInputModal({ title = 'Enter Details', fields = [], okText = 'Save', okColor = '#2563eb' } = {}) {
+  return new Promise((resolve) => {
+    _appInputResolver = resolve;
+    _appInputFields = fields;
+    const modal = document.getElementById('appInputModal');
+    const tEl = document.getElementById('appInputModalTitle');
+    const bEl = document.getElementById('appInputModalBody');
+    const okBtn = document.getElementById('appInputModalOkBtn');
+    if (!modal || !bEl) { resolve(null); return; }
+    if (tEl) tEl.textContent = title;
+    if (okBtn) { okBtn.textContent = okText; okBtn.style.background = okColor; }
+    bEl.innerHTML = fields.map((f, idx) => {
+      const fid = `appInpField_${idx}`;
+      if (f.type === 'checkbox') {
+        return `<div style="margin-top:10px;">
+          <label style="display:inline-flex; align-items:center; gap:8px; font-size:0.84rem; cursor:pointer;">
+            <input type="checkbox" id="${fid}" ${f.value ? 'checked' : ''} style="width:auto; margin:0; accent-color:#16a34a;">
+            <span>${escapeHtml(f.label)}</span>
+          </label>
+        </div>`;
+      }
+      if (f.type === 'textarea') {
+        return `<div style="margin-bottom:10px;">
+          <label class="field-label" style="margin-top:0;">${escapeHtml(f.label)}</label>
+          <textarea id="${fid}" rows="${f.rows || 4}" placeholder="${escapeHtml(f.placeholder || '')}" ${f.required ? 'required' : ''} style="width:100%; border:1px solid var(--line); border-radius:8px; padding:10px; font-family:inherit; resize:vertical;">${escapeHtml(f.value || '')}</textarea>
+        </div>`;
+      }
+      return `<div style="margin-bottom:10px;">
+        <label class="field-label" style="margin-top:0;">${escapeHtml(f.label)}</label>
+        <input type="${escapeHtml(f.type || 'text')}" id="${fid}" value="${escapeHtml(f.value || '')}" placeholder="${escapeHtml(f.placeholder || '')}" ${f.required ? 'required' : ''} style="width:100%; margin:0;">
+      </div>`;
+    }).join('');
+    modal.classList.add('open');
+    setTimeout(() => { document.getElementById('appInpField_0')?.focus(); }, 60);
+  });
+}
+function submitAppInputModal(e) {
+  if (e) e.preventDefault();
+  const out = {};
+  _appInputFields.forEach((f, idx) => {
+    const el = document.getElementById(`appInpField_${idx}`);
+    if (!el) return;
+    out[f.name] = f.type === 'checkbox' ? !!el.checked : String(el.value || '');
+  });
+  resolveAppInputModal(out);
+}
+function resolveAppInputModal(val) {
+  document.getElementById('appInputModal')?.classList.remove('open');
+  if (_appInputResolver) {
+    const fn = _appInputResolver;
+    _appInputResolver = null;
+    fn(val);
+  }
 }
 
 let _waConfirmResolver = null;
@@ -4193,12 +4293,116 @@ function onWaCrmAttachTypeChange() {
   const type = document.getElementById('waCrmAttachType')?.value || 'none';
   const urlRow = document.getElementById('waCrmAttachUrlRow');
   const fileRow = document.getElementById('waCrmAttachFileRow');
+  const certNote = document.getElementById('waCrmAttachCertNote');
   const fnameInp = document.getElementById('waCrmAttachFileName');
   const urlInp = document.getElementById('waCrmAttachUrl');
   if (urlRow) urlRow.style.display = (type === 'image_url' || type === 'doc_url') ? 'flex' : 'none';
   if (fnameInp) fnameInp.style.display = (type === 'doc_url') ? 'block' : 'none';
   if (urlInp) urlInp.placeholder = type === 'image_url' ? 'https://example.com/flyer.jpg' : 'https://example.com/workbook.pdf';
   if (fileRow) fileRow.style.display = (type === 'local_file') ? 'flex' : 'none';
+  if (certNote) certNote.style.display = (type === 'student_cert') ? 'block' : 'none';
+}
+
+async function generateStudentCertificatePdfDataUrl(attendee) {
+  if (!window.jspdf || !window.jspdf.jsPDF) {
+    throw new Error('PDF library (jsPDF) is still loading — please wait a second and try again.');
+  }
+  const cfg = subWsData.certConfig || defaultCertConfig();
+  const ev = store.events[store.activeId] || {};
+  const ws = workspaces.find(w => w.id === activeWsId);
+  const sub = ws && (ws.subWorkspaces || []).find(s => s.id === activeSubWsId);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 1263;
+  canvas.height = 893;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const scaleFont = W / 842;
+
+  const loadImg = src => new Promise((res, rej) => {
+    const im = new Image();
+    im.crossOrigin = 'anonymous';
+    im.onload = () => res(im);
+    im.onerror = rej;
+    im.src = src;
+  });
+
+  if (cfg.templateDataUrl) {
+    const bg = await loadImg(cfg.templateDataUrl);
+    ctx.drawImage(bg, 0, 0, W, H);
+  } else {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = '#312e81';
+    ctx.lineWidth = 20;
+    ctx.strokeRect(30, 30, W - 60, H - 60);
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(50, 50, W - 100, H - 100);
+    ctx.fillStyle = '#312e81';
+    ctx.font = `bold ${Math.round(34 * scaleFont)}px Georgia, serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText('CERTIFICATE OF COMPLETION', W / 2, 195);
+    ctx.fillStyle = '#64748b';
+    ctx.font = `${Math.round(16 * scaleFont)}px Inter, Arial, sans-serif`;
+    ctx.fillText('This is proudly presented to', W / 2, 292);
+  }
+
+  const vals = {
+    name: attendee ? attendee.name : 'Student Name',
+    course_name: cfg.courseName || (sub ? sub.name : '') || ev.formTitle || ev.name || '',
+    period: cfg.period || '',
+    reg_number: attendee && attendee.reg ? `Reg: ${attendee.reg}` : '',
+    date: `Date: ${new Date().toLocaleDateString()}`,
+    signature: cfg.signatory || ''
+  };
+  Object.keys(vals).forEach(k => {
+    const v = cfg.vars && cfg.vars[k];
+    if (!v || !v.enabled || !vals[k]) return;
+    ctx.fillStyle = v.color || '#0f172a';
+    ctx.font = `bold ${Math.round((v.size || 16) * scaleFont)}px Inter, Arial, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText(vals[k], (v.x / 100) * W, (v.y / 100) * H);
+  });
+
+  if (cfg.signatureDataUrl && cfg.vars && cfg.vars.signature && cfg.vars.signature.enabled) {
+    try {
+      const sigImg = await loadImg(cfg.signatureDataUrl);
+      const sx = (cfg.vars.signature.x / 100) * W - 82;
+      const sy = (cfg.vars.signature.y / 100) * H - 78;
+      ctx.drawImage(sigImg, sx, sy, 165, 57);
+    } catch (e) {}
+  }
+
+  const imgData = canvas.toDataURL('image/jpeg', 0.92);
+  const { jsPDF } = window.jspdf;
+  const pdf = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
+  const pw = pdf.internal.pageSize.getWidth();
+  const ph = pdf.internal.pageSize.getHeight();
+  pdf.addImage(imgData, 'JPEG', 0, 0, pw, ph);
+  const rawDataUri = pdf.output('datauristring');
+  const b64 = rawDataUri.split(',')[1];
+  const safeName = String((attendee && attendee.name) || 'Student').replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 40);
+  return {
+    documentUrl: `data:application/pdf;base64,${b64}`,
+    fileName: `Certificate_${safeName}.pdf`,
+    mimetype: 'application/pdf'
+  };
+}
+
+function launchSendCertificatesCampaign() {
+  launchCrmCampaign({
+    message: `Congratulations {{name}}! 🎓🎉\n\nPlease find attached your personalized *Certificate of Completion* for *{{event_name}}* (Reg #: {{reg_number}}).\n\nThank you for learning with us — feel free to share it on LinkedIn & with your network!`,
+    subject: `Your Certificate of Completion - {{event_name}}`,
+    filterMode: 'all',
+    toastMsg: 'Personalized PDF Certificate mode enabled! Select students and click Send.'
+  }).then(() => {
+    const sel = document.getElementById('waCrmAttachType');
+    if (sel) {
+      sel.value = 'student_cert';
+      onWaCrmAttachTypeChange();
+    }
+  });
 }
 
 function handleWaCrmFilePick(inp) {
@@ -4391,9 +4595,10 @@ async function startWaCrmCampaign() {
   const useEmail = channels.includes('email');
 
   const tpl = (document.getElementById('waCrmMsgInput')?.value || '').trim();
-  const subjectTpl = (document.getElementById('waCrmEmailSubject')?.value || 'Update — {{event_name}}').trim();
-  const mediaPayload = buildWaCrmMediaPayload();
-  if (!tpl && !mediaPayload.imageUrl && !mediaPayload.documentUrl) {
+  const subjectTpl = (document.getElementById('waCrmEmailSubject')?.value || 'Update - {{event_name}}').trim();
+  const isCertMode = (document.getElementById('waCrmAttachType')?.value === 'student_cert');
+  const mediaPayload = isCertMode ? {} : buildWaCrmMediaPayload();
+  if (!tpl && !isCertMode && !mediaPayload.imageUrl && !mediaPayload.documentUrl) {
     showWaConfirmModal({ title: 'Message Required', bodyHtml: '<p style="margin:0;">Please enter a message or attach an image/PDF first.</p>', okText: 'OK', showCancel: false });
     return;
   }
@@ -4424,9 +4629,11 @@ async function startWaCrmCampaign() {
 
   const samplePreview = renderWaCrmMessage(tpl, targets[0]);
   const sampleSubject = renderWaCrmMessage(subjectTpl, targets[0]);
-  const attachLabel = mediaPayload.documentUrl
-    ? `📄 PDF/Document (${escapeHtml(mediaPayload.fileName || 'document.pdf')})`
-    : (mediaPayload.imageUrl ? '🖼️ Image attachment' : 'Text only');
+  const attachLabel = isCertMode
+    ? '🎓 Personalized PDF Certificate (auto-generated per student)'
+    : (mediaPayload.documentUrl
+      ? `📄 PDF/Document (${escapeHtml(mediaPayload.fileName || 'document.pdf')})`
+      : (mediaPayload.imageUrl ? '🖼️ Image attachment' : 'Text only'));
 
   const confirmed = await showWaConfirmModal({
     title: `🚀 Send Campaign (${targets.length})`,
@@ -4501,8 +4708,19 @@ async function startWaCrmCampaign() {
     const chNotes = [];
     let anySent = false;
     let anyFailed = false;
+    let perRecipientMedia = mediaPayload;
 
-    if (useWa) {
+    if (isCertMode) {
+      try {
+        if (noteEl) noteEl.textContent = `🎓 Generating PDF Certificate for ${a.name}...`;
+        perRecipientMedia = await generateStudentCertificatePdfDataUrl(a);
+      } catch (certErr) {
+        anyFailed = true;
+        chNotes.push(`Cert PDF ❌ ${certErr.message}`);
+      }
+    }
+
+    if (useWa && (!isCertMode || perRecipientMedia.documentUrl)) {
       if (!phone || phone.length < 10) {
         chNotes.push('WA ⏭ invalid phone');
       } else {
@@ -4510,7 +4728,7 @@ async function startWaCrmCampaign() {
           const res = await fetch(`${waApiBase}/send`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ sessionId, to: phone, text, ...mediaPayload })
+            body: JSON.stringify({ sessionId, to: phone, text, ...perRecipientMedia })
           });
           const data = await res.json();
           if (data.ok) { anySent = true; chNotes.push(`WA ✅ (+${phone})`); }
@@ -4521,7 +4739,7 @@ async function startWaCrmCampaign() {
       }
     }
 
-    if (useEmail) {
+    if (useEmail && (!isCertMode || perRecipientMedia.documentUrl)) {
       if (!emailAddr || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailAddr)) {
         chNotes.push('Email ⏭ missing/invalid');
       } else {
@@ -4529,7 +4747,7 @@ async function startWaCrmCampaign() {
           const res = await fetch(`${emailApiBase}/send`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ sessionId, to: emailAddr, subject, text, ...mediaPayload })
+            body: JSON.stringify({ sessionId, to: emailAddr, subject, text, ...perRecipientMedia })
           });
           const data = await res.json();
           if (data.ok) { anySent = true; chNotes.push(`Email ✅ (${emailAddr})`); }
@@ -5356,21 +5574,27 @@ function toggleMasterSubWsAccess(itemId, subWsId, checked) {
   renderDriveLibrary();
 }
 
-function addMasterLmsLink() {
-  const title = prompt('Master LMS Material Title:');
-  if (!title || !title.trim()) return;
-  const url = prompt('URL (Google Drive, PDF, Video, or Link):');
-  if (!url || !url.trim()) return;
+async function addMasterLmsLink() {
+  const vals = await showAppInputModal({
+    title: '🔗 Add Master LMS Material',
+    okText: 'Add Material',
+    okColor: '#16a34a',
+    fields: [
+      { name: 'title', label: 'Material Title', placeholder: 'e.g. Day 1 Slides / Recording', required: true },
+      { name: 'url', label: 'URL (Google Drive, PDF, Video, or Link)', placeholder: 'https://...', required: true }
+    ]
+  });
+  if (!vals || !vals.title.trim() || !vals.url.trim()) return;
   const ws = workspaces.find(w => w.id === activeWsId);
   if (!ws) return;
   ws.masterLmsItems = Array.isArray(ws.masterLmsItems) ? ws.masterLmsItems : [];
   ws.masterLmsItems.push({
     id: 'ml_' + Date.now(),
     fileId: '',
-    title: title.trim(),
-    type: detectFileType('', url.trim()),
-    url: url.trim(),
-    viewUrl: url.trim(),
+    title: vals.title.trim(),
+    type: detectFileType('', vals.url.trim()),
+    url: vals.url.trim(),
+    viewUrl: vals.url.trim(),
     allowedSubWsIds: []
   });
   localStorage.setItem('form_workspaces', JSON.stringify(workspaces));
@@ -5742,6 +5966,7 @@ function renderLmsModules() {
           ${modSched}
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="ws-add-btn" style="border-color:#16a34a; color:#15803d; background:#f0fdf4;" onclick="notifyLmsModuleStudents('${escapeHtml(mod.id)}')" title="Notify students about this module via WhatsApp &amp; Email">📣 Notify</button>
           <button type="button" class="ws-add-btn" style="${mod.activateAt ? 'border-color:#d97706; color:#b45309; background:#fffbeb;' : ''}" onclick="openSectionScheduleModal('${escapeHtml(mod.id)}')" title="Schedule activation date &amp; time for this entire section">${mod.activateAt ? '⏰ Scheduled' : '⏰ Schedule'}</button>
           <button type="button" class="ws-add-btn" onclick="addLmsSeparator('${escapeHtml(mod.id)}')">+ Separator</button>
           <button type="button" class="ws-add-btn" onclick="addLmsResource('${escapeHtml(mod.id)}')">+ Add Link</button>
@@ -6938,12 +7163,20 @@ function populateAttSessions() {
   });
   if (prev && subWsData.attendanceSessions.find(s => s.id === prev)) sel.value = prev;
 }
-function createAttendanceSession() {
-  const name = prompt('Session name (e.g. Day 2 Morning):', `Session ${subWsData.attendanceSessions.length + 1}`);
-  if (!name || !name.trim()) return;
-  const date = prompt('Session date (YYYY-MM-DD):', new Date().toISOString().split('T')[0]) || new Date().toISOString().split('T')[0];
+async function createAttendanceSession() {
+  const today = new Date().toISOString().split('T')[0];
+  const vals = await showAppInputModal({
+    title: '📅 New Attendance Session',
+    okText: 'Create Session',
+    okColor: '#16a34a',
+    fields: [
+      { name: 'name', label: 'Session Name', value: `Session ${subWsData.attendanceSessions.length + 1}`, placeholder: 'e.g. Day 2 Morning', required: true },
+      { name: 'date', label: 'Session Date', type: 'date', value: today, required: true }
+    ]
+  });
+  if (!vals || !vals.name.trim()) return;
   const id = 'sess_' + Date.now();
-  subWsData.attendanceSessions.push({ id, name: name.trim(), date: date.trim(), marks: {} });
+  subWsData.attendanceSessions.push({ id, name: vals.name.trim(), date: (vals.date || today).trim(), marks: {} });
   saveSubWsData();
   populateAttSessions();
   document.getElementById('attSessionSelect').value = id;
@@ -6964,12 +7197,11 @@ async function loadAttendanceAttendees() {
     snap.forEach(doc => {
       const d = doc.data();
       const raw = d.data || {};
-      const nameKey = Object.keys(raw).find(k => /name/i.test(k) && !/event/i.test(k));
       const phoneKey = detectPhoneKey(raw);
       attAttendeesCache.push({
         id: doc.id,
         reg: d.reg_number || '',
-        name: nameKey ? raw[nameKey] : 'Participant',
+        name: detectFullName(raw),
         phone: phoneKey ? raw[phoneKey] : '',
         status: d.status || 'Pending'
       });
@@ -7007,7 +7239,16 @@ function renderAttendanceTable() {
       </td>
     </tr>`;
   }).join('');
-  if (stats) stats.innerHTML = `Present: <strong>${presentCount}</strong> / ${attAttendeesCache.length}`;
+  if (stats) {
+    const absentCount = attAttendeesCache.length - presentCount;
+    stats.innerHTML = `<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+      <span>Present: <strong>${presentCount}</strong> / ${attAttendeesCache.length} &nbsp;•&nbsp; Absent: <strong>${absentCount}</strong></span>
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        <button type="button" class="btn btn-outline" style="padding:4px 10px; font-size:0.76rem;" onclick="messageAttendanceGroup('${escapeHtml(sess.id)}', 'att_absent')" ${absentCount ? '' : 'disabled'}>🎥 Message Absent (${absentCount})</button>
+        <button type="button" class="btn" style="padding:4px 10px; font-size:0.76rem; background:#16a34a;" onclick="messageAttendanceGroup('${escapeHtml(sess.id)}', 'att_present')" ${presentCount ? '' : 'disabled'}>✅ Message Present (${presentCount})</button>
+      </div>
+    </div>`;
+  }
   wrap.innerHTML = `<table class="att-table"><thead><tr><th>Reg #</th><th>Name</th><th>Phone</th><th>Status</th><th>Attendance</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 function toggleAttendeeMark(sessId, docId) {
@@ -7037,30 +7278,146 @@ function renderSubWsNotes() {
   if (pub) {
     pub.innerHTML = subWsData.publicNotes.length ? subWsData.publicNotes.map(n => `
       <div class="note-item">
-        <div style="display:flex; justify-content:space-between; gap:8px;">
-          <div style="white-space:pre-wrap;">${escapeHtml(n.text)}</div>
-          <button type="button" class="ws-icon-btn" onclick="deleteSubWsNote('public','${escapeHtml(n.id)}')">✕</button>
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+          <div style="white-space:pre-wrap; flex:1;">${escapeHtml(n.text)}</div>
+          <div style="display:flex; gap:4px; align-items:center; flex-shrink:0;">
+            <button type="button" class="btn btn-outline" style="padding:3px 8px; font-size:0.72rem;" onclick="broadcastPublicNotice('${escapeHtml(n.id)}')" title="Broadcast this notice via WhatsApp &amp; Email">📣 Broadcast</button>
+            <button type="button" class="ws-icon-btn" onclick="deleteSubWsNote('public','${escapeHtml(n.id)}')">✕</button>
+          </div>
         </div>
         <div class="studio-muted" style="font-size:0.72rem; margin-top:4px;">${escapeHtml(new Date(n.createdAt).toLocaleString())}</div>
       </div>
     `).join('') : '<div class="studio-muted">No announcements posted yet.</div>';
   }
 }
-function addSubWsNote(kind) {
-  const label = kind === 'private' ? 'private trainer note' : 'student announcement';
-  const text = prompt(`Enter ${label}:`);
-  if (!text || !text.trim()) return;
-  const item = { id: 'note_' + Date.now(), text: text.trim(), createdAt: new Date().toISOString() };
-  if (kind === 'private') subWsData.privateNotes.unshift(item);
+async function addSubWsNote(kind) {
+  const isPrivate = kind === 'private';
+  const fields = [
+    {
+      name: 'text',
+      label: isPrivate ? 'Private Trainer Note' : 'Student Announcement',
+      type: 'textarea',
+      rows: 5,
+      placeholder: isPrivate ? 'Internal checklist, speaker cues, or batch remarks...' : 'Write an update, Zoom link, or homework prompt for students...',
+      required: true
+    }
+  ];
+  if (!isPrivate) {
+    fields.push({ name: 'broadcastNow', label: '📣 Also open in WhatsApp & Email CRM to broadcast right away', type: 'checkbox', value: false });
+  }
+  const vals = await showAppInputModal({
+    title: isPrivate ? '🗒 Add Private Trainer Note' : '📢 Post Student Announcement',
+    okText: isPrivate ? 'Save Note' : 'Post Notice',
+    okColor: '#16a34a',
+    fields
+  });
+  if (!vals || !vals.text || !vals.text.trim()) return;
+  const item = { id: 'note_' + Date.now(), text: vals.text.trim(), createdAt: new Date().toISOString() };
+  if (isPrivate) subWsData.privateNotes.unshift(item);
   else subWsData.publicNotes.unshift(item);
   saveSubWsData();
   renderSubWsNotes();
+  if (!isPrivate && vals.broadcastNow) {
+    broadcastPublicNotice(item.id);
+  }
 }
 function deleteSubWsNote(kind, id) {
   if (kind === 'private') subWsData.privateNotes = subWsData.privateNotes.filter(n => n.id !== id);
   else subWsData.publicNotes = subWsData.publicNotes.filter(n => n.id !== id);
   saveSubWsData();
   renderSubWsNotes();
+}
+
+/* ── Phase 2: Cross-Module 1-Click CRM Launchers ── */
+async function launchCrmCampaign({ message = '', subject = '', filterMode = 'all', subFilterVal = '', specificIds = null, toastMsg = '' } = {}) {
+  switchModuleTab('whatsapp');
+  await loadWaCrmAttendees();
+
+  const fSel = document.getElementById('waCrmFilterMode');
+  const sSel = document.getElementById('waCrmSubFilter');
+  if (fSel) {
+    fSel.value = filterMode || 'all';
+    onWaCrmFilterModeChange();
+  }
+  if (sSel && subFilterVal) {
+    sSel.value = subFilterVal;
+    applyWaCrmAudienceFilter();
+  }
+  if (Array.isArray(specificIds)) {
+    const allowedSet = new Set(specificIds);
+    const dndMap = subWsData.waDnd || {};
+    waCrmSelectedIds = new Set(
+      waCrmAttendees.filter(a => allowedSet.has(a.id) && !dndMap[a.id]).map(a => a.id)
+    );
+    renderWaCrmAudienceList();
+  }
+
+  const msgEl = document.getElementById('waCrmMsgInput');
+  if (msgEl && message) msgEl.value = message;
+  const subjEl = document.getElementById('waCrmEmailSubject');
+  if (subjEl && subject) subjEl.value = subject;
+  updateWaCrmPreview();
+  updateWaCrmSelectionBadge();
+
+  if (msgEl) msgEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  if (toastMsg) showToast(toastMsg);
+}
+
+function broadcastPublicNotice(noteId) {
+  const note = (subWsData.publicNotes || []).find(n => n.id === noteId);
+  if (!note) return;
+  launchCrmCampaign({
+    message: `Hi {{name}}, important announcement for *{{event_name}}*:\n\n${note.text}`,
+    subject: `Announcement - {{event_name}}`,
+    filterMode: 'all',
+    toastMsg: 'Notice loaded into WhatsApp & Email CRM!'
+  });
+}
+
+function messageAttendanceGroup(sessId, mode) {
+  const sess = (subWsData.attendanceSessions || []).find(s => s.id === sessId);
+  const sessLabel = sess ? `${sess.name}${sess.date ? ' (' + sess.date + ')' : ''}` : 'today\'s session';
+  if (mode === 'att_absent') {
+    launchCrmCampaign({
+      message: `Hi {{name}}, we missed you in *${sessLabel}* for *{{event_name}}*! 🎥\nYou can catch up with the recording & study materials on your Student LMS Portal:\n🔗 {{portal_link}}\n🪪 Reg #: {{reg_number}}`,
+      subject: `We missed you in ${sessLabel} - {{event_name}}`,
+      filterMode: 'att_absent',
+      subFilterVal: sessId,
+      toastMsg: `Filtered Absent students for ${sessLabel}`
+    });
+  } else {
+    launchCrmCampaign({
+      message: `Hi {{name}}, great having you in *${sessLabel}* for *{{event_name}}*! 🎉\nAccess today's recap, notes & next-session prep on your Student LMS Portal:\n🔗 {{portal_link}}`,
+      subject: `Session Recap: ${sessLabel} - {{event_name}}`,
+      filterMode: 'att_present',
+      subFilterVal: sessId,
+      toastMsg: `Filtered Present students for ${sessLabel}`
+    });
+  }
+}
+
+function shareLmsPortalAccess() {
+  launchCrmCampaign({
+    message: WA_STARTER_TEMPLATES.portal,
+    subject: WA_STARTER_SUBJECTS.portal,
+    filterMode: 'all',
+    toastMsg: 'Portal access invite ready in WhatsApp & Email CRM!'
+  });
+}
+
+function notifyLmsModuleStudents(modId) {
+  const mod = (subWsData.lmsModules || []).find(m => m.id === modId);
+  if (!mod) return;
+  const specificIds = (mod.access === 'Individual Users' && Array.isArray(mod.allowedUserIds) && mod.allowedUserIds.length)
+    ? mod.allowedUserIds
+    : null;
+  launchCrmCampaign({
+    message: `Hi {{name}}, a new module *"${mod.title}"* is now available in *{{event_name}}*! 📚\nLog in to your Student LMS Portal to start learning:\n🔗 {{portal_link}}\n🪪 Reg #: {{reg_number}}`,
+    subject: `New Module Unlocked: ${mod.title} - {{event_name}}`,
+    filterMode: 'all',
+    specificIds,
+    toastMsg: `Loaded module alert for "${mod.title}"`
+  });
 }
 
 loadSubWsData();
