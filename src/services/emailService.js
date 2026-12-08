@@ -26,36 +26,71 @@ function escapeHtml(str) {
 /**
  * Convert WhatsApp-style formatting (*bold*, _italic_, ~strike~) + URLs into clean HTML email body.
  */
-function textToEmailHtml(text) {
+function textToEmailHtml(text, bannerCid) {
   let html = escapeHtml(text || '');
   html = html.replace(/\*([^*]+)\*/g, '<strong>$1</strong>');
   html = html.replace(/_([^_]+)_/g, '<em>$1</em>');
   html = html.replace(/~([^~]+)~/g, '<s>$1</s>');
   html = html.replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" style="color:#059669;">$1</a>');
   html = html.replace(/\n/g, '<br>');
-  return `<!DOCTYPE html><html><body style="font-family:Segoe UI,Arial,sans-serif;font-size:15px;line-height:1.6;color:#1e293b;margin:0;padding:16px;">${html}</body></html>`;
+  const bannerHtml = bannerCid
+    ? `<div style="margin-bottom:14px;"><img src="cid:${bannerCid}" alt="Header Banner" style="width:100%;max-width:600px;height:auto;border-radius:8px;display:block;"></div>`
+    : '';
+  return `<!DOCTYPE html><html><body style="font-family:Segoe UI,Arial,sans-serif;font-size:15px;line-height:1.6;color:#1e293b;margin:0;padding:16px;max-width:620px;">${bannerHtml}${html}</body></html>`;
+}
+
+function buildBannerInlineAttachment(bannerSrc) {
+  if (!bannerSrc || typeof bannerSrc !== 'string') return null;
+  const src = bannerSrc.trim();
+  const cid = 'trainer_header_banner';
+  const dataMatch = src.match(/^data:([^;]+);base64,(.+)$/);
+  if (dataMatch) {
+    const mime = dataMatch[1] || 'image/jpeg';
+    const ext = mime.includes('png') ? 'png' : 'jpg';
+    return {
+      cid,
+      attachment: {
+        filename: `header-banner.${ext}`,
+        content: Buffer.from(dataMatch[2], 'base64'),
+        contentType: mime,
+        cid,
+      },
+    };
+  }
+  if (/^https?:\/\//i.test(src)) {
+    return {
+      cid,
+      attachment: {
+        filename: 'header-banner.jpg',
+        path: src,
+        cid,
+      },
+    };
+  }
+  return null;
 }
 
 function buildAttachmentFromMedia(media) {
   if (!media) return [];
   const list = [];
+  const vidUrl = media.videoUrl && String(media.videoUrl).trim();
   const docUrl = media.documentUrl && String(media.documentUrl).trim();
   const imgUrl = media.imageUrl && String(media.imageUrl).trim();
-  const src = docUrl || imgUrl;
+  const src = vidUrl || docUrl || imgUrl;
   if (!src) return list;
 
   const dataMatch = src.match(/^data:([^;]+);base64,(.+)$/);
   if (dataMatch) {
     const mime = media.mimetype || dataMatch[1] || 'application/octet-stream';
-    const ext = mime.includes('pdf') ? 'pdf' : (mime.includes('png') ? 'png' : (mime.includes('jpeg') || mime.includes('jpg') ? 'jpg' : 'bin'));
+    const ext = mime.includes('mp4') ? 'mp4' : (mime.includes('pdf') ? 'pdf' : (mime.includes('png') ? 'png' : (mime.includes('jpeg') || mime.includes('jpg') ? 'jpg' : 'bin')));
     list.push({
-      filename: (media.fileName && String(media.fileName).trim()) || (docUrl ? `document.${ext}` : `image.${ext}`),
+      filename: (media.fileName && String(media.fileName).trim()) || (vidUrl ? `video.${ext}` : (docUrl ? `document.${ext}` : `image.${ext}`)),
       content: Buffer.from(dataMatch[2], 'base64'),
       contentType: mime,
     });
   } else if (/^https?:\/\//i.test(src)) {
     list.push({
-      filename: (media.fileName && String(media.fileName).trim()) || (docUrl ? 'document.pdf' : 'image.jpg'),
+      filename: (media.fileName && String(media.fileName).trim()) || (vidUrl ? 'video.mp4' : (docUrl ? 'document.pdf' : 'image.jpg')),
       path: src,
     });
   }
@@ -185,8 +220,10 @@ class EmailService {
     const fromAddr = cfg.fromEmail || cfg.user;
     const fromHeader = cfg.fromName ? `"${cfg.fromName.replace(/"/g, '')}" <${fromAddr}>` : fromAddr;
     const attachments = buildAttachmentFromMedia(media);
+    const bannerInfo = media && media.bannerImageUrl ? buildBannerInlineAttachment(media.bannerImageUrl) : null;
+    if (bannerInfo) attachments.unshift(bannerInfo.attachment);
     const bodyText = String(text || '');
-    const hasRichFormatting = /(\*[^*]+\*|_[^_]+_|~[^~]+~|https?:\/\/)/i.test(bodyText);
+    const hasRichFormatting = !!bannerInfo || /(\*[^*]+\*|_[^_]+_|~[^~]+~|https?:\/\/)/i.test(bodyText);
 
     const mailOptions = {
       from: fromHeader,
@@ -194,7 +231,7 @@ class EmailService {
       to: cleanTo,
       subject: String(subject || 'Update from your Trainer').trim(),
       text: bodyText,
-      ...(html ? { html } : (hasRichFormatting ? { html: textToEmailHtml(bodyText) } : {})),
+      ...(html ? { html } : (hasRichFormatting ? { html: textToEmailHtml(bodyText, bannerInfo ? bannerInfo.cid : null) } : {})),
       ...(attachments.length ? { attachments } : {}),
     };
 

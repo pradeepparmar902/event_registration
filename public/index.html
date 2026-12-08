@@ -966,15 +966,64 @@
           <div class="wa-chip-bar" id="waCrmMergeTags"></div>
         </div>
 
-        <!-- Media Attachment (Image or PDF/Document) -->
+        <!-- Formal Header & Footer (Letterhead) -->
+        <div style="padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:var(--paper); margin-bottom:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+            <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.82rem; font-weight:600; cursor:pointer; margin:0;">
+              <input type="checkbox" id="waCrmUseBranding" onchange="onWaBrandingChange()" style="width:auto; margin:0; accent-color:#2563eb;"> 🏷️ Add Formal Header &amp; Footer
+            </label>
+            <span class="studio-muted" style="font-size:0.72rem;">Saved for this sub-workspace</span>
+          </div>
+          <div id="waCrmBrandingFields" style="display:none;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin:4px 0 6px;">
+              <label class="field-label" style="margin:0;">🖼️ Header Media (Optional — 1 single forwardable bubble on WhatsApp)</label>
+              <select id="waCrmHeaderMediaType" onchange="onWaBrandingChange()" style="width:auto; font-size:0.76rem; padding:3px 8px; margin:0;">
+                <option value="image">🖼️ Banner Image</option>
+                <option value="pdf">📄 PDF / Document (with message as caption)</option>
+                <option value="none">None (Text Header Only)</option>
+              </select>
+            </div>
+            <!-- Banner Image Controls -->
+            <div id="waCrmBannerImageWrap">
+              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:6px;">
+                <input type="file" id="waCrmBannerFileInput" accept="image/*" onchange="handleWaBannerUpload(this)" style="width:auto; flex:1; min-width:180px; margin:0; font-size:0.78rem;">
+                <input type="text" id="waCrmBannerUrlInput" placeholder="Or paste image URL (https://...)" oninput="onWaBrandingChange()" style="flex:1; min-width:180px; margin:0; font-size:0.8rem;">
+                <button type="button" class="btn btn-ghost" id="waCrmBannerClearBtn" style="display:none; padding:4px 8px; font-size:0.74rem; color:#dc2626;" onclick="clearWaBanner()">✕ Remove</button>
+              </div>
+              <div id="waCrmBannerThumbWrap" style="display:none; margin-bottom:6px;">
+                <img id="waCrmBannerThumb" src="" alt="Banner Preview" style="max-height:95px; max-width:100%; border-radius:6px; border:1px solid var(--line); object-fit:cover;">
+              </div>
+              <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.74rem; color:var(--muted); margin-bottom:8px; cursor:pointer;">
+                <input type="checkbox" id="waCrmSingleBubbleChk" onchange="onWaBrandingChange()" style="width:auto; margin:0; accent-color:#16a34a;">
+                If a PDF/Video/Certificate is attached below, skip Banner on WhatsApp so PDF + message send as <strong>1 single bubble</strong>
+              </label>
+            </div>
+            <!-- Header PDF Controls -->
+            <div id="waCrmBannerPdfWrap" style="display:none; margin-bottom:8px;">
+              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:6px;">
+                <input type="file" id="waCrmHeaderPdfFileInput" accept="application/pdf,.pdf,.doc,.docx,.ppt,.pptx" onchange="handleWaHeaderPdfUpload(this)" style="width:auto; flex:1; min-width:180px; margin:0; font-size:0.78rem;">
+                <input type="text" id="waCrmHeaderPdfUrlInput" placeholder="Or paste PDF URL (https://...)" oninput="onWaBrandingChange()" style="flex:1; min-width:180px; margin:0; font-size:0.8rem;">
+                <button type="button" class="btn btn-ghost" id="waCrmHeaderPdfClearBtn" style="display:none; padding:4px 8px; font-size:0.74rem; color:#dc2626;" onclick="clearWaHeaderPdf()">✕ Remove</button>
+              </div>
+              <div id="waCrmHeaderPdfInfo" class="studio-muted" style="font-size:0.76rem; color:#15803d;"></div>
+            </div>
+            <label class="field-label" style="margin-top:4px;">Header Text (shown in bold at the top)</label>
+            <input type="text" id="waCrmHeaderInput" placeholder="e.g. Pradeep Training Academy — {{event_name}}" oninput="onWaBrandingChange()" style="width:100%; margin:0 0 8px; font-size:0.82rem;">
+            <label class="field-label" style="margin-top:0;">Footer / Signature (shown at the bottom)</label>
+            <textarea id="waCrmFooterInput" rows="2" placeholder="e.g. Regards,&#10;Pradeep Parmar | +91 98XXXXXXXX" oninput="onWaBrandingChange()" style="width:100%; border:1px solid var(--line); border-radius:8px; padding:8px; font-family:inherit; font-size:0.82rem; resize:vertical; margin:0;"></textarea>
+          </div>
+        </div>
+
+        <!-- Media Attachment (Image, Video, PDF, Document) -->
         <div style="padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:var(--paper); margin-bottom:12px;">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
             <label class="field-label" style="margin:0;">📎 Attachment (Optional)</label>
             <select id="waCrmAttachType" onchange="onWaCrmAttachTypeChange()" style="width:auto; font-size:0.78rem; padding:4px 8px; margin:0;">
               <option value="none">Text Only</option>
-              <option value="image_url">Image URL</option>
-              <option value="doc_url">PDF / Document URL</option>
-              <option value="local_file">Upload Local Image / PDF</option>
+              <option value="local_file">⬆ Upload File (Image / Video MP4 / PDF / Doc)</option>
+              <option value="image_url">🖼️ Image URL</option>
+              <option value="video_url">🎬 Video URL (MP4)</option>
+              <option value="doc_url">📄 PDF / Document URL</option>
               <option value="student_cert">🎓 Personalized Student Certificate (PDF)</option>
             </select>
           </div>
@@ -986,7 +1035,7 @@
             <input type="text" id="waCrmAttachFileName" placeholder="File name (e.g. brochure.pdf)" style="width:180px; margin:0; font-size:0.82rem; display:none;">
           </div>
           <div id="waCrmAttachFileRow" style="display:none; align-items:center; gap:8px; flex-wrap:wrap;">
-            <input type="file" id="waCrmAttachFileInput" accept="image/*,application/pdf,.pdf,.doc,.docx,.ppt,.pptx" onchange="handleWaCrmFilePick(this)" style="margin:0; font-size:0.8rem;">
+            <input type="file" id="waCrmAttachFileInput" accept="image/*,video/mp4,video/*,audio/*,application/pdf,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.csv,.txt,.zip" onchange="handleWaCrmFilePick(this)" style="margin:0; font-size:0.8rem;">
             <span id="waCrmAttachFileInfo" class="studio-muted" style="font-size:0.76rem;"></span>
             <button type="button" class="ws-icon-btn" id="waCrmAttachClearBtn" style="display:none;" onclick="clearWaCrmLocalFile()" title="Remove file">✕</button>
           </div>
@@ -3363,6 +3412,7 @@ function defaultSubWsData() {
     publicNotes: [],
     waLogs: [],
     waDnd: {},
+    waBranding: { enabled: false, header: '', footer: '', bannerUrl: '', bannerDataUrl: '' },
     certConfig: defaultCertConfig(),
     brandConfig: defaultBrandConfig()
   };
@@ -3383,6 +3433,19 @@ function loadSubWsData() {
         publicNotes: Array.isArray(parsed.publicNotes) ? parsed.publicNotes : [],
         waLogs: Array.isArray(parsed.waLogs) ? parsed.waLogs : [],
         waDnd: (parsed.waDnd && typeof parsed.waDnd === 'object') ? parsed.waDnd : {},
+        waBranding: (parsed.waBranding && typeof parsed.waBranding === 'object')
+          ? {
+              enabled: !!parsed.waBranding.enabled,
+              mediaType: parsed.waBranding.mediaType || 'image',
+              header: parsed.waBranding.header || '',
+              footer: parsed.waBranding.footer || '',
+              bannerUrl: parsed.waBranding.bannerUrl || '',
+              bannerDataUrl: parsed.waBranding.bannerDataUrl || '',
+              headerPdfUrl: parsed.waBranding.headerPdfUrl || '',
+              headerPdfName: parsed.waBranding.headerPdfName || '',
+              singleBubbleOnAttach: !!parsed.waBranding.singleBubbleOnAttach
+            }
+          : { enabled: false, mediaType: 'image', header: '', footer: '', bannerUrl: '', bannerDataUrl: '', headerPdfUrl: '', headerPdfName: '', singleBubbleOnAttach: false },
         certConfig: parsed.certConfig ? { ...defaultCertConfig(), ...parsed.certConfig, vars: { ...defaultCertConfig().vars, ...(parsed.certConfig.vars || {}) } } : defaultCertConfig(),
         brandConfig: parsed.brandConfig ? { ...defaultBrandConfig(), ...parsed.brandConfig } : defaultBrandConfig()
       };
@@ -3530,6 +3593,7 @@ function initWaCrmTab() {
   if (ccInp) ccInp.value = localStorage.getItem('wa_default_cc') || '91';
   checkStudioWaStatus();
   checkStudioEmailStatus();
+  loadWaBrandingUI();
   onCrmChannelChange();
   renderWaTemplates();
   renderWaCrmHistory();
@@ -4285,7 +4349,202 @@ function updateWaCrmPreview() {
   const firstId = [...waCrmSelectedIds][0];
   const sample = waCrmAttendees.find(a => a.id === firstId) || waCrmAttendees[0] || null;
   if (whoEl) whoEl.textContent = sample ? `(for ${sample.name})` : '(sample)';
-  previewBox.textContent = tpl.trim() ? renderWaCrmMessage(tpl, sample) : '(Type a message to preview...)';
+  const banner = getActiveWaBannerUrl();
+  const headerPdf = getActiveWaHeaderPdf();
+  const bodyStr = tpl.trim() ? renderWaCrmBody(tpl, sample) : '(Type a message to preview...)';
+  if (headerPdf) {
+    previewBox.innerHTML = `<div style="display:flex; align-items:center; gap:8px; padding:7px 10px; background:#fff; border:1px solid #bbf7d0; border-radius:6px; margin-bottom:8px; font-weight:600; color:#b91c1c; font-size:0.8rem;">📄 ${escapeHtml(headerPdf.fileName || 'document.pdf')} <span class="studio-muted" style="font-weight:400;">(1 single forwardable bubble)</span></div><div>${escapeHtml(bodyStr)}</div>`;
+  } else if (banner) {
+    previewBox.innerHTML = `<img src="${escapeHtml(banner)}" alt="Header Banner" style="width:100%; max-height:140px; object-fit:cover; border-radius:6px; margin-bottom:8px; display:block;"><div>${escapeHtml(bodyStr)}</div>`;
+  } else {
+    previewBox.textContent = bodyStr;
+  }
+}
+
+/* ── Formal Header, Banner Image / PDF & Footer (Letterhead) ── */
+let waHeaderPdfFile = null; // { dataUrl, fileName, mimetype } (in-memory for large PDFs, URL persisted)
+function getWaBranding() {
+  const b = subWsData.waBranding || {};
+  return {
+    enabled: !!b.enabled,
+    mediaType: b.mediaType || 'image',
+    header: b.header || '',
+    footer: b.footer || '',
+    bannerUrl: b.bannerUrl || '',
+    bannerDataUrl: b.bannerDataUrl || '',
+    headerPdfUrl: b.headerPdfUrl || '',
+    headerPdfName: b.headerPdfName || '',
+    singleBubbleOnAttach: !!b.singleBubbleOnAttach
+  };
+}
+function getActiveWaBannerUrl() {
+  const b = getWaBranding();
+  if (!b.enabled || b.mediaType !== 'image') return '';
+  return b.bannerDataUrl || (b.bannerUrl && b.bannerUrl.trim()) || '';
+}
+function getActiveWaHeaderPdf() {
+  const b = getWaBranding();
+  if (!b.enabled || b.mediaType !== 'pdf') return null;
+  if (waHeaderPdfFile && waHeaderPdfFile.dataUrl) {
+    return { documentUrl: waHeaderPdfFile.dataUrl, fileName: waHeaderPdfFile.fileName, mimetype: waHeaderPdfFile.mimetype };
+  }
+  if (b.headerPdfUrl && b.headerPdfUrl.trim()) {
+    return { documentUrl: b.headerPdfUrl.trim(), fileName: b.headerPdfName || 'document.pdf', mimetype: 'application/pdf' };
+  }
+  return null;
+}
+function renderWaBannerThumb() {
+  const b = getWaBranding();
+  const src = b.bannerDataUrl || (b.bannerUrl && b.bannerUrl.trim()) || '';
+  const wrap = document.getElementById('waCrmBannerThumbWrap');
+  const img = document.getElementById('waCrmBannerThumb');
+  const clr = document.getElementById('waCrmBannerClearBtn');
+  if (wrap && img) {
+    if (src) { img.src = src; wrap.style.display = 'block'; }
+    else { img.src = ''; wrap.style.display = 'none'; }
+  }
+  if (clr) clr.style.display = src ? 'inline-flex' : 'none';
+
+  const imgWrap = document.getElementById('waCrmBannerImageWrap');
+  const pdfWrap = document.getElementById('waCrmBannerPdfWrap');
+  if (imgWrap) imgWrap.style.display = (b.mediaType === 'image') ? 'block' : 'none';
+  if (pdfWrap) pdfWrap.style.display = (b.mediaType === 'pdf') ? 'block' : 'none';
+
+  const pdfInfo = document.getElementById('waCrmHeaderPdfInfo');
+  const pdfClr = document.getElementById('waCrmHeaderPdfClearBtn');
+  const activePdf = getActiveWaHeaderPdf();
+  if (pdfInfo) pdfInfo.textContent = activePdf ? `📄 Ready: ${activePdf.fileName}` : '';
+  if (pdfClr) pdfClr.style.display = activePdf ? 'inline-flex' : 'none';
+}
+function loadWaBrandingUI() {
+  const b = getWaBranding();
+  const chk = document.getElementById('waCrmUseBranding');
+  const mtSel = document.getElementById('waCrmHeaderMediaType');
+  const hInp = document.getElementById('waCrmHeaderInput');
+  const fInp = document.getElementById('waCrmFooterInput');
+  const uInp = document.getElementById('waCrmBannerUrlInput');
+  const pInp = document.getElementById('waCrmHeaderPdfUrlInput');
+  const sbChk = document.getElementById('waCrmSingleBubbleChk');
+  const wrap = document.getElementById('waCrmBrandingFields');
+  if (chk) chk.checked = b.enabled;
+  if (mtSel) mtSel.value = b.mediaType;
+  if (hInp) hInp.value = b.header;
+  if (fInp) fInp.value = b.footer;
+  if (uInp) uInp.value = b.bannerUrl;
+  if (pInp) pInp.value = b.headerPdfUrl;
+  if (sbChk) sbChk.checked = b.singleBubbleOnAttach;
+  if (wrap) wrap.style.display = b.enabled ? 'block' : 'none';
+  renderWaBannerThumb();
+}
+function handleWaHeaderPdfUpload(inp) {
+  const file = inp && inp.files && inp.files[0];
+  if (!file) return;
+  if (file.size > 16 * 1024 * 1024) {
+    showWaConfirmModal({ title: 'PDF Too Large', bodyHtml: '<p style="margin:0;">Please choose a PDF/document smaller than <strong>16 MB</strong>.</p>', okText: 'OK', showCancel: false });
+    inp.value = '';
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    waHeaderPdfFile = { dataUrl: reader.result, fileName: file.name, mimetype: file.type || 'application/pdf' };
+    const b = getWaBranding();
+    subWsData.waBranding = { ...b, enabled: true, mediaType: 'pdf', headerPdfUrl: '', headerPdfName: file.name };
+    const pInp = document.getElementById('waCrmHeaderPdfUrlInput');
+    if (pInp) pInp.value = '';
+    renderWaBannerThumb();
+    updateWaCrmPreview();
+    saveSubWsData();
+    showToast(`Header PDF "${file.name}" attached!`);
+  };
+  reader.readAsDataURL(file);
+}
+function clearWaHeaderPdf() {
+  waHeaderPdfFile = null;
+  const b = getWaBranding();
+  subWsData.waBranding = { ...b, headerPdfUrl: '', headerPdfName: '' };
+  const fInp = document.getElementById('waCrmHeaderPdfFileInput');
+  const pInp = document.getElementById('waCrmHeaderPdfUrlInput');
+  if (fInp) fInp.value = '';
+  if (pInp) pInp.value = '';
+  renderWaBannerThumb();
+  updateWaCrmPreview();
+  saveSubWsData();
+}
+function handleWaBannerUpload(inp) {
+  const file = inp && inp.files && inp.files[0];
+  if (!file) return;
+  if (!file.type.startsWith('image/')) {
+    showToast('Please select an image file (JPG/PNG/WebP)');
+    inp.value = '';
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const maxW = 1000;
+      const scale = img.width > maxW ? (maxW / img.width) : 1;
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+      const b = getWaBranding();
+      subWsData.waBranding = { ...b, enabled: true, mediaType: 'image', bannerDataUrl: dataUrl, bannerUrl: '' };
+      const uInp = document.getElementById('waCrmBannerUrlInput');
+      if (uInp) uInp.value = '';
+      renderWaBannerThumb();
+      updateWaCrmPreview();
+      saveSubWsData();
+      showToast('Header banner saved!');
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+function clearWaBanner() {
+  const b = getWaBranding();
+  subWsData.waBranding = { ...b, bannerDataUrl: '', bannerUrl: '' };
+  const fInp = document.getElementById('waCrmBannerFileInput');
+  const uInp = document.getElementById('waCrmBannerUrlInput');
+  if (fInp) fInp.value = '';
+  if (uInp) uInp.value = '';
+  renderWaBannerThumb();
+  updateWaCrmPreview();
+  saveSubWsData();
+}
+let _waBrandSaveTimer = null;
+function onWaBrandingChange() {
+  const enabled = !!document.getElementById('waCrmUseBranding')?.checked;
+  const mediaType = document.getElementById('waCrmHeaderMediaType')?.value || 'image';
+  const header = document.getElementById('waCrmHeaderInput')?.value || '';
+  const footer = document.getElementById('waCrmFooterInput')?.value || '';
+  const bannerUrl = (document.getElementById('waCrmBannerUrlInput')?.value || '').trim();
+  const headerPdfUrl = (document.getElementById('waCrmHeaderPdfUrlInput')?.value || '').trim();
+  const singleBubbleOnAttach = !!document.getElementById('waCrmSingleBubbleChk')?.checked;
+  const prev = getWaBranding();
+  const bannerDataUrl = bannerUrl ? '' : prev.bannerDataUrl;
+  if (headerPdfUrl) waHeaderPdfFile = null;
+  const headerPdfName = headerPdfUrl ? (headerPdfUrl.split('/').pop().split('?')[0] || 'document.pdf') : prev.headerPdfName;
+  const wrap = document.getElementById('waCrmBrandingFields');
+  if (wrap) wrap.style.display = enabled ? 'block' : 'none';
+  subWsData.waBranding = { enabled, mediaType, header, footer, bannerUrl, bannerDataUrl, headerPdfUrl, headerPdfName, singleBubbleOnAttach };
+  renderWaBannerThumb();
+  updateWaCrmPreview();
+  if (_waBrandSaveTimer) clearTimeout(_waBrandSaveTimer);
+  _waBrandSaveTimer = setTimeout(() => saveSubWsData(), 600);
+}
+function renderWaCrmBody(template, attendee) {
+  const body = renderWaCrmMessage(template, attendee);
+  const b = getWaBranding();
+  if (!b.enabled) return body;
+  const header = renderWaCrmMessage(b.header, attendee).trim();
+  const footer = renderWaCrmMessage(b.footer, attendee).trim();
+  const parts = [];
+  if (header) parts.push(`*${header.replace(/^\*+|\*+$/g, '')}*\n━━━━━━━━━━━━━━━━`);
+  parts.push(body);
+  if (footer) parts.push(`━━━━━━━━━━━━━━━━\n_${footer.replace(/^_+|_+$/g, '')}_`);
+  return parts.join('\n\n');
 }
 
 /* ── Media Attachment Helpers ── */
@@ -4296,9 +4555,13 @@ function onWaCrmAttachTypeChange() {
   const certNote = document.getElementById('waCrmAttachCertNote');
   const fnameInp = document.getElementById('waCrmAttachFileName');
   const urlInp = document.getElementById('waCrmAttachUrl');
-  if (urlRow) urlRow.style.display = (type === 'image_url' || type === 'doc_url') ? 'flex' : 'none';
+  if (urlRow) urlRow.style.display = (type === 'image_url' || type === 'video_url' || type === 'doc_url') ? 'flex' : 'none';
   if (fnameInp) fnameInp.style.display = (type === 'doc_url') ? 'block' : 'none';
-  if (urlInp) urlInp.placeholder = type === 'image_url' ? 'https://example.com/flyer.jpg' : 'https://example.com/workbook.pdf';
+  if (urlInp) {
+    urlInp.placeholder = type === 'image_url'
+      ? 'https://example.com/flyer.jpg'
+      : (type === 'video_url' ? 'https://example.com/promo.mp4' : 'https://example.com/workbook.pdf');
+  }
   if (fileRow) fileRow.style.display = (type === 'local_file') ? 'flex' : 'none';
   if (certNote) certNote.style.display = (type === 'student_cert') ? 'block' : 'none';
 }
@@ -4408,22 +4671,26 @@ function launchSendCertificatesCampaign() {
 function handleWaCrmFilePick(inp) {
   const file = inp && inp.files && inp.files[0];
   if (!file) { clearWaCrmLocalFile(); return; }
-  if (file.size > 10 * 1024 * 1024) {
-    alert('File is larger than 10 MB. Please choose a smaller image or PDF.');
+  if (file.size > 16 * 1024 * 1024) {
+    showWaConfirmModal({ title: 'File Too Large', bodyHtml: '<p style="margin:0;">WhatsApp allows attachments up to <strong>16 MB</strong>. Please choose a smaller file, or upload large videos to Google Drive/YouTube and send the link instead.</p>', okText: 'OK', showCancel: false });
     inp.value = '';
     return;
   }
+  const mime = file.type || '';
+  const kind = mime.startsWith('image/') ? 'image' : (mime.startsWith('video/') ? 'video' : (mime.startsWith('audio/') ? 'audio' : 'document'));
   const reader = new FileReader();
   reader.onload = () => {
     waCrmLocalFile = {
       dataUrl: reader.result,
       fileName: file.name,
-      mimetype: file.type || 'application/pdf',
-      isImage: (file.type || '').startsWith('image/')
+      mimetype: mime || 'application/octet-stream',
+      kind,
+      isImage: kind === 'image'
     };
+    const icons = { image: '🖼️', video: '🎬', audio: '🎵', document: '📄' };
     const info = document.getElementById('waCrmAttachFileInfo');
     const clr = document.getElementById('waCrmAttachClearBtn');
-    if (info) info.textContent = `${file.name} (${(file.size / 1024).toFixed(0)} KB)`;
+    if (info) info.textContent = `${icons[kind]} ${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB)`;
     if (clr) clr.style.display = 'inline-flex';
   };
   reader.readAsDataURL(file);
@@ -4551,20 +4818,38 @@ function normalizeWaCrmPhone(raw, defaultCc) {
 
 function buildWaCrmMediaPayload() {
   const type = document.getElementById('waCrmAttachType')?.value || 'none';
+  const branding = getWaBranding();
+  const bannerImageUrl = getActiveWaBannerUrl();
+  const headerPdf = getActiveWaHeaderPdf();
+
+  let extra = {};
   if (type === 'image_url') {
     const url = (document.getElementById('waCrmAttachUrl')?.value || '').trim();
-    return url ? { imageUrl: url } : {};
-  }
-  if (type === 'doc_url') {
+    if (url) extra = { imageUrl: url };
+  } else if (type === 'video_url') {
+    const url = (document.getElementById('waCrmAttachUrl')?.value || '').trim();
+    if (url) extra = { videoUrl: url, mimetype: 'video/mp4' };
+  } else if (type === 'doc_url') {
     const url = (document.getElementById('waCrmAttachUrl')?.value || '').trim();
     const fileName = (document.getElementById('waCrmAttachFileName')?.value || '').trim() || 'document.pdf';
-    return url ? { documentUrl: url, fileName } : {};
+    if (url) extra = { documentUrl: url, fileName };
+  } else if (type === 'local_file' && waCrmLocalFile) {
+    const f = waCrmLocalFile;
+    if (f.kind === 'image' || f.isImage) extra = { imageUrl: f.dataUrl, fileName: f.fileName, mimetype: f.mimetype };
+    else if (f.kind === 'video') extra = { videoUrl: f.dataUrl, fileName: f.fileName, mimetype: f.mimetype };
+    else extra = { documentUrl: f.dataUrl, fileName: f.fileName, mimetype: f.mimetype };
   }
-  if (type === 'local_file' && waCrmLocalFile) {
-    if (waCrmLocalFile.isImage) return { imageUrl: waCrmLocalFile.dataUrl };
-    return { documentUrl: waCrmLocalFile.dataUrl, fileName: waCrmLocalFile.fileName, mimetype: waCrmLocalFile.mimetype };
+
+  const hasExtra = !!(extra.imageUrl || extra.videoUrl || extra.documentUrl);
+  // If Header Media is PDF and no separate attachment overrides it, send PDF + message as 1 single bubble
+  if (headerPdf && !hasExtra) {
+    return headerPdf;
   }
-  return {};
+  // If Header Media is Banner Image and "single bubble on attach" is checked with an attachment, skip banner so attachment + message send as 1 bubble
+  if (bannerImageUrl && (!hasExtra || !branding.singleBubbleOnAttach)) {
+    return { bannerImageUrl, ...extra };
+  }
+  return extra;
 }
 
 async function waCrmSafeWait(ms, noteEl) {
@@ -4598,8 +4883,8 @@ async function startWaCrmCampaign() {
   const subjectTpl = (document.getElementById('waCrmEmailSubject')?.value || 'Update - {{event_name}}').trim();
   const isCertMode = (document.getElementById('waCrmAttachType')?.value === 'student_cert');
   const mediaPayload = isCertMode ? {} : buildWaCrmMediaPayload();
-  if (!tpl && !isCertMode && !mediaPayload.imageUrl && !mediaPayload.documentUrl) {
-    showWaConfirmModal({ title: 'Message Required', bodyHtml: '<p style="margin:0;">Please enter a message or attach an image/PDF first.</p>', okText: 'OK', showCancel: false });
+  if (!tpl && !isCertMode && !mediaPayload.imageUrl && !mediaPayload.videoUrl && !mediaPayload.documentUrl) {
+    showWaConfirmModal({ title: 'Message Required', bodyHtml: '<p style="margin:0;">Please enter a message or attach an image/video/PDF first.</p>', okText: 'OK', showCancel: false });
     return;
   }
 
@@ -4627,13 +4912,15 @@ async function startWaCrmCampaign() {
     </div>`;
   }).join('');
 
-  const samplePreview = renderWaCrmMessage(tpl, targets[0]);
+  const samplePreview = renderWaCrmBody(tpl, targets[0]);
   const sampleSubject = renderWaCrmMessage(subjectTpl, targets[0]);
   const attachLabel = isCertMode
     ? '🎓 Personalized PDF Certificate (auto-generated per student)'
-    : (mediaPayload.documentUrl
-      ? `📄 PDF/Document (${escapeHtml(mediaPayload.fileName || 'document.pdf')})`
-      : (mediaPayload.imageUrl ? '🖼️ Image attachment' : 'Text only'));
+    : (mediaPayload.videoUrl
+      ? `🎬 Video (${escapeHtml(mediaPayload.fileName || 'video.mp4')})`
+      : (mediaPayload.documentUrl
+        ? `📄 PDF/Document (${escapeHtml(mediaPayload.fileName || 'document.pdf')})`
+        : (mediaPayload.imageUrl ? '🖼️ Image attachment' : 'Text only')));
 
   const confirmed = await showWaConfirmModal({
     title: `🚀 Send Campaign (${targets.length})`,
@@ -4694,7 +4981,7 @@ async function startWaCrmCampaign() {
     const a = targets[i];
     const phone = normalizeWaCrmPhone(a.phone, cc);
     const emailAddr = (a.email || '').trim();
-    const text = renderWaCrmMessage(tpl, a);
+    const text = renderWaCrmBody(tpl, a);
     const subject = renderWaCrmMessage(subjectTpl, a);
     const rowId = `waLogRow_${i}_${Date.now()}`;
 
@@ -4912,8 +5199,8 @@ function openWaScheduleModal() {
   const tpl = (document.getElementById('waCrmMsgInput')?.value || '').trim();
   const subjectTpl = (document.getElementById('waCrmEmailSubject')?.value || 'Update — {{event_name}}').trim();
   const mediaPayload = buildWaCrmMediaPayload();
-  if (!tpl && !mediaPayload.imageUrl && !mediaPayload.documentUrl) {
-    showWaConfirmModal({ title: 'Message Required', bodyHtml: '<p style="margin:0;">Please enter a message or attach an image/PDF before scheduling.</p>', okText: 'OK', showCancel: false });
+  if (!tpl && !mediaPayload.imageUrl && !mediaPayload.videoUrl && !mediaPayload.documentUrl) {
+    showWaConfirmModal({ title: 'Message Required', bodyHtml: '<p style="margin:0;">Please enter a message or attach an image/video/PDF before scheduling.</p>', okText: 'OK', showCancel: false });
     return;
   }
   const dndMap = subWsData.waDnd || {};
@@ -4937,7 +5224,7 @@ function openWaScheduleModal() {
       <span style="display:flex; gap:4px; flex-wrap:wrap;">${pills.join('')}</span>
     </div>`;
   }).join('');
-  const samplePreview = renderWaCrmMessage(tpl, targets[0]);
+  const samplePreview = renderWaCrmBody(tpl, targets[0]);
   const sampleSubject = renderWaCrmMessage(subjectTpl, targets[0]);
   const summaryBox = document.getElementById('waScheduleSummaryBox');
   if (summaryBox) {
@@ -4986,7 +5273,7 @@ async function confirmWaScheduleCampaign() {
     phone: normalizeWaCrmPhone(a.phone, cc),
     email: (a.email || '').trim(),
     subject: renderWaCrmMessage(subjectTpl, a),
-    text: renderWaCrmMessage(tpl, a)
+    text: renderWaCrmBody(tpl, a)
   }));
 
   const btn = document.getElementById('waScheduleConfirmBtn');
@@ -7265,15 +7552,43 @@ function renderSubWsNotes() {
   const priv = document.getElementById('privateNotesList');
   const pub = document.getElementById('publicNotesList');
   if (priv) {
-    priv.innerHTML = subWsData.privateNotes.length ? subWsData.privateNotes.map(n => `
-      <div class="note-item">
-        <div style="display:flex; justify-content:space-between; gap:8px;">
-          <div style="white-space:pre-wrap;">${escapeHtml(n.text)}</div>
-          <button type="button" class="ws-icon-btn" onclick="deleteSubWsNote('private','${escapeHtml(n.id)}')">✕</button>
+    const todayStr = new Date().toISOString().split('T')[0];
+    const doneCount = subWsData.privateNotes.filter(n => n.completed).length;
+    const pendingCount = subWsData.privateNotes.length - doneCount;
+    const summaryHtml = subWsData.privateNotes.length
+      ? `<div class="studio-muted" style="font-size:0.75rem; margin-bottom:8px;">Pending: <strong>${pendingCount}</strong> &nbsp;•&nbsp; Completed: <strong>${doneCount}</strong></div>`
+      : '';
+    priv.innerHTML = subWsData.privateNotes.length ? summaryHtml + subWsData.privateNotes.map(n => {
+      const isDone = !!n.completed;
+      let dueBadge = '';
+      if (n.dueDate) {
+        const isOverdue = !isDone && n.dueDate < todayStr;
+        const isToday = !isDone && n.dueDate === todayStr;
+        const cls = isDone ? 'badge-pill green' : (isOverdue ? 'badge-pill red' : (isToday ? 'badge-pill amber' : 'badge-pill blue'));
+        const lbl = isOverdue ? `⚠️ Overdue: ${n.dueDate}` : (isToday ? `⏰ Due Today (${n.dueDate})` : `📅 Due: ${n.dueDate}`);
+        dueBadge = `<span class="${cls}" style="cursor:pointer;" title="Click to change due date" onclick="editPrivateNoteDueDate('${escapeHtml(n.id)}')">${escapeHtml(lbl)}</span>`;
+      } else {
+        dueBadge = `<button type="button" class="btn btn-ghost" style="padding:1px 7px; font-size:0.7rem;" onclick="editPrivateNoteDueDate('${escapeHtml(n.id)}')">📅 + Due Date</button>`;
+      }
+      return `
+      <div class="note-item" style="${isDone ? 'opacity:0.72; background:#f0fdf4; border-color:#bbf7d0;' : ''}">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+          <div style="white-space:pre-wrap; flex:1; ${isDone ? 'text-decoration:line-through; color:var(--muted);' : ''}">${escapeHtml(n.text)}</div>
+          <div style="display:flex; gap:4px; align-items:center; flex-shrink:0;">
+            <button type="button" class="btn ${isDone ? '' : 'btn-outline'}" style="padding:3px 8px; font-size:0.72rem; ${isDone ? 'background:#16a34a; color:#fff;' : ''}" onclick="togglePrivateNoteComplete('${escapeHtml(n.id)}')">
+              ${isDone ? '✅ Completed' : '○ Mark Complete'}
+            </button>
+            <button type="button" class="ws-icon-btn" onclick="deleteSubWsNote('private','${escapeHtml(n.id)}')" title="Delete">✕</button>
+          </div>
         </div>
-        <div class="studio-muted" style="font-size:0.72rem; margin-top:4px;">${escapeHtml(new Date(n.createdAt).toLocaleString())}</div>
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:6px;">
+          ${dueBadge}
+          ${isDone && n.completedAt ? `<span class="studio-muted" style="font-size:0.7rem;">Done ${escapeHtml(new Date(n.completedAt).toLocaleDateString())}</span>` : ''}
+          <span class="studio-muted" style="font-size:0.7rem; margin-left:auto;">Added ${escapeHtml(new Date(n.createdAt).toLocaleString())}</span>
+        </div>
       </div>
-    `).join('') : '<div class="studio-muted">No private notes yet.</div>';
+    `;
+    }).join('') : '<div class="studio-muted">No private notes yet.</div>';
   }
   if (pub) {
     pub.innerHTML = subWsData.publicNotes.length ? subWsData.publicNotes.map(n => `
@@ -7302,7 +7617,9 @@ async function addSubWsNote(kind) {
       required: true
     }
   ];
-  if (!isPrivate) {
+  if (isPrivate) {
+    fields.push({ name: 'dueDate', label: '📅 To Be Completed By (Optional Due Date)', type: 'date', value: '' });
+  } else {
     fields.push({ name: 'broadcastNow', label: '📣 Also open in WhatsApp & Email CRM to broadcast right away', type: 'checkbox', value: false });
   }
   const vals = await showAppInputModal({
@@ -7312,7 +7629,12 @@ async function addSubWsNote(kind) {
     fields
   });
   if (!vals || !vals.text || !vals.text.trim()) return;
-  const item = { id: 'note_' + Date.now(), text: vals.text.trim(), createdAt: new Date().toISOString() };
+  const item = {
+    id: 'note_' + Date.now(),
+    text: vals.text.trim(),
+    createdAt: new Date().toISOString(),
+    ...(isPrivate ? { dueDate: (vals.dueDate || '').trim(), completed: false, completedAt: '' } : {})
+  };
   if (isPrivate) subWsData.privateNotes.unshift(item);
   else subWsData.publicNotes.unshift(item);
   saveSubWsData();
@@ -7320,6 +7642,27 @@ async function addSubWsNote(kind) {
   if (!isPrivate && vals.broadcastNow) {
     broadcastPublicNotice(item.id);
   }
+}
+function togglePrivateNoteComplete(id) {
+  const n = (subWsData.privateNotes || []).find(x => x.id === id);
+  if (!n) return;
+  n.completed = !n.completed;
+  n.completedAt = n.completed ? new Date().toISOString() : '';
+  saveSubWsData();
+  renderSubWsNotes();
+}
+async function editPrivateNoteDueDate(id) {
+  const n = (subWsData.privateNotes || []).find(x => x.id === id);
+  if (!n) return;
+  const vals = await showAppInputModal({
+    title: '📅 Set Target Completion Date',
+    okText: 'Save Date',
+    fields: [{ name: 'dueDate', label: 'To Be Completed By', type: 'date', value: n.dueDate || '' }]
+  });
+  if (!vals) return;
+  n.dueDate = (vals.dueDate || '').trim();
+  saveSubWsData();
+  renderSubWsNotes();
 }
 function deleteSubWsNote(kind, id) {
   if (kind === 'private') subWsData.privateNotes = subWsData.privateNotes.filter(n => n.id !== id);

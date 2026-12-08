@@ -347,6 +347,8 @@
             🗑 Delete Selected
         </button>
         <a href="index.html" class="btn btn-outline">← Back to Form Builder</a>
+        <button class="btn btn-outline" onclick="downloadCsvTemplate()" id="csvTemplateBtn" title="Download CSV template with this form's exact fields">📋 CSV Template</button>
+        <button class="btn" style="background:#2563eb;" onclick="openCsvImportModal()" id="csvImportBtn" title="Bulk upload registrations from CSV">⬆ Bulk Upload CSV</button>
         <button class="btn" onclick="exportCSV()" id="exportBtn" disabled>⬇ Export CSV (All)</button>
     </div>
 </div>
@@ -428,6 +430,55 @@
             <button class="btn btn-ghost btn-sm" id="waDisconnectBtn" onclick="disconnectWa()" style="display:none; color:#dc2626;">Disconnect</button>
             <button class="btn btn-sm" style="background:#16a34a;" id="waStartConnectBtn" onclick="connectWaSession()">Connect / Show QR</button>
             <button class="btn btn-ghost btn-sm" onclick="closeWaConnectModal()">Close</button>
+        </div>
+    </div>
+</div>
+
+<!-- Bulk CSV Upload Modal -->
+<div class="modal-backdrop" id="csvImportModal">
+    <div class="modal" style="max-width:680px; width:95%;">
+        <div class="modal-header">
+            <h3>⬆ Bulk Upload Registrations (CSV)</h3>
+            <button class="modal-close" onclick="closeCsvImportModal()">✕</button>
+        </div>
+        <div class="modal-body" style="max-height:70vh; overflow-y:auto;">
+            <div style="padding:10px 12px; border-radius:8px; background:#f8fafc; border:1px solid var(--line); margin-bottom:12px; font-size:0.82rem;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+                    <strong>Step 1: Download this form's exact CSV template</strong>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="downloadCsvTemplate()">📋 Download CSV Template</button>
+                </div>
+                <div style="color:var(--muted); font-size:0.76rem; margin-bottom:6px;">Template columns (from 📝 Form &amp; QR):</div>
+                <div class="wa-chips" id="csvTemplateColsPreview"></div>
+            </div>
+
+            <div style="display:grid; grid-template-columns:1.5fr 1fr; gap:10px; margin-bottom:12px;">
+                <div>
+                    <label style="display:block; font-size:0.8rem; font-weight:600; margin-bottom:4px;">Step 2: Choose Filled CSV File</label>
+                    <input type="file" id="csvImportFileInput" accept=".csv,text/csv" onchange="handleCsvImportFile(this)" style="width:100%; font-size:0.82rem; padding:6px; border:1px solid var(--line); border-radius:6px; background:#fff;">
+                </div>
+                <div>
+                    <label style="display:block; font-size:0.8rem; font-weight:600; margin-bottom:4px;">Default Status for Imported Rows</label>
+                    <select id="csvImportDefaultStatus" style="width:100%; font-size:0.82rem; padding:7px 8px; border:1px solid var(--line); border-radius:6px;">
+                        <option value="Approved">Approved</option>
+                        <option value="Pending">Pending</option>
+                    </select>
+                </div>
+            </div>
+
+            <div id="csvRegNumInfo" style="font-size:0.78rem; color:#0f766e; background:#f0fdfa; border:1px solid #99f6e4; border-radius:8px; padding:7px 10px; margin-bottom:10px;"></div>
+
+            <div id="csvPreviewWrap" style="display:none; margin-bottom:10px;">
+                <div id="csvPreviewSummary" style="font-size:0.8rem; font-weight:600; margin-bottom:6px;"></div>
+                <div style="max-height:200px; overflow:auto; border:1px solid var(--line); border-radius:8px;">
+                    <table id="csvPreviewTable" style="width:100%; border-collapse:collapse; font-size:0.76rem;"></table>
+                </div>
+            </div>
+
+            <div id="csvImportLog" class="wa-log" style="display:none; max-height:150px;"></div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-ghost btn-sm" onclick="closeCsvImportModal()">Close</button>
+            <button class="btn btn-sm" style="background:#16a34a;" id="csvDoImportBtn" onclick="runCsvImport()" disabled>🚀 Import Registrations</button>
         </div>
     </div>
 </div>
@@ -529,8 +580,9 @@
                 const ev = eventDoc.data();
                 document.getElementById('eventName').textContent = ev.formTitle || ev.name || 'Untitled Event';
                 document.getElementById('eventMeta').textContent = (ev.eventDate || '') + (ev.venue ? ' - ' + ev.venue : '');
-                // Save field definitions & synced WhatsApp templates
+                // Save field definitions, regSettings & synced WhatsApp templates
                 eventFields = ev.fields || [];
+                window.currentEventDocData = ev;
                 window.syncedWaTemplates = Array.isArray(ev.waTemplates) ? ev.waTemplates : [];
             }
 
@@ -1569,6 +1621,222 @@
 
         btn.disabled = false;
         btn.textContent = `✔ Done (${sentCount}/${waTargetIndices.length} sent)`;
+    }
+
+    /* ═══════════════════════════════════════════════════
+       BULK CSV TEMPLATE DOWNLOAD & SEQUENTIAL IMPORT
+    ═══════════════════════════════════════════════════ */
+    let parsedCsvImportRows = [];
+    let parsedCsvHeaders = [];
+
+    function getFormTemplateColumns() {
+        const cols = [];
+        (eventFields || []).forEach(f => {
+            if (!f || f.hidden) return;
+            if (f.type === 'file' || f.type === 'image') return;
+            if (f.type === 'fullname-split') {
+                cols.push(`${f.name} - Name`, `${f.name} - Middle`, `${f.name} - Surname`);
+            } else if (f.name) {
+                cols.push(f.name);
+            }
+        });
+        return cols;
+    }
+
+    function downloadCsvTemplate() {
+        const cols = getFormTemplateColumns();
+        if (!cols.length) {
+            alert('No form fields found for this event. Please configure fields in Form & QR first.');
+            return;
+        }
+        const escCsv = v => `"${String(v || '').replace(/"/g, '""')}"`;
+        const csvContent = '\uFEFF' + cols.map(escCsv).join(',') + '\r\n';
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${(slug || 'event').replace(/[^a-z0-9_-]/gi, '_')}_registration_template.csv`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+    }
+
+    function parseCsvText(text) {
+        const clean = String(text || '').replace(/^\uFEFF/, '');
+        const rows = [];
+        let row = [];
+        let val = '';
+        let inQuotes = false;
+        for (let i = 0; i < clean.length; i++) {
+            const ch = clean[i];
+            const next = clean[i + 1];
+            if (inQuotes) {
+                if (ch === '"' && next === '"') { val += '"'; i++; }
+                else if (ch === '"') { inQuotes = false; }
+                else { val += ch; }
+            } else {
+                if (ch === '"') { inQuotes = true; }
+                else if (ch === ',') { row.push(val.trim()); val = ''; }
+                else if (ch === '\r' && next === '\n') { row.push(val.trim()); rows.push(row); row = []; val = ''; i++; }
+                else if (ch === '\n' || ch === '\r') { row.push(val.trim()); rows.push(row); row = []; val = ''; }
+                else { val += ch; }
+            }
+        }
+        if (val.length || row.length) { row.push(val.trim()); rows.push(row); }
+        return rows.filter(r => r.some(cell => cell !== ''));
+    }
+
+    function openCsvImportModal() {
+        const cols = getFormTemplateColumns();
+        const colsBox = document.getElementById('csvTemplateColsPreview');
+        if (colsBox) {
+            colsBox.innerHTML = cols.length
+                ? cols.map(c => `<span class="wa-chip">${escH(c)}</span>`).join('')
+                : '<span style="color:#dc2626;">No form fields found — generate the form first in Form &amp; QR.</span>';
+        }
+        const evData = window.currentEventDocData || {};
+        const regInfo = document.getElementById('csvRegNumInfo');
+        if (regInfo) {
+            if (evData.regSettings && evData.regSettings.enabled) {
+                const pfx = evData.regSettings.prefix || 'REG';
+                const yr = evData.regSettings.year || new Date().getFullYear();
+                const start = evData.regSettings.startNum || '0001';
+                regInfo.innerHTML = `🪪 <strong>Auto Registration Numbers Enabled:</strong> Sequential numbers (format: <code>${escH(pfx)} ${escH(start)} ${escH(yr)}</code>) will be generated one-by-one automatically for every uploaded row.`;
+            } else {
+                regInfo.innerHTML = `ℹ️ Registration Number auto-generation is currently OFF in Form &amp; QR. Rows will still be imported cleanly.`;
+            }
+        }
+        parsedCsvImportRows = [];
+        parsedCsvHeaders = [];
+        const fInp = document.getElementById('csvImportFileInput');
+        if (fInp) fInp.value = '';
+        document.getElementById('csvPreviewWrap').style.display = 'none';
+        const logBox = document.getElementById('csvImportLog');
+        logBox.style.display = 'none';
+        logBox.innerHTML = '';
+        const btn = document.getElementById('csvDoImportBtn');
+        btn.disabled = true;
+        btn.textContent = '🚀 Import Registrations';
+        document.getElementById('csvImportModal').classList.add('open');
+    }
+
+    function closeCsvImportModal() {
+        document.getElementById('csvImportModal').classList.remove('open');
+    }
+
+    function handleCsvImportFile(inp) {
+        const file = inp && inp.files && inp.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+            const rows = parseCsvText(reader.result);
+            if (rows.length < 2) {
+                alert('CSV file must contain a header row and at least 1 data row.');
+                return;
+            }
+            const rawHeaders = rows[0].map(h => h.trim());
+            const templateCols = getFormTemplateColumns();
+            const mappedHeaders = rawHeaders.map(h => {
+                const exact = templateCols.find(tc => tc.toLowerCase() === h.toLowerCase());
+                return exact || h;
+            });
+            parsedCsvHeaders = mappedHeaders;
+            parsedCsvImportRows = rows.slice(1).map(r => {
+                const obj = {};
+                mappedHeaders.forEach((h, idx) => {
+                    if (!h) return;
+                    obj[h] = r[idx] !== undefined ? r[idx].trim() : '';
+                });
+                return obj;
+            }).filter(obj => Object.values(obj).some(v => v !== ''));
+
+            const summary = document.getElementById('csvPreviewSummary');
+            const tbl = document.getElementById('csvPreviewTable');
+            const wrap = document.getElementById('csvPreviewWrap');
+            const btn = document.getElementById('csvDoImportBtn');
+
+            if (!parsedCsvImportRows.length) {
+                alert('No non-empty data rows found in the CSV file.');
+                return;
+            }
+            summary.innerHTML = `✅ Found <strong>${parsedCsvImportRows.length}</strong> row(s) ready to import (showing first ${Math.min(10, parsedCsvImportRows.length)}):`;
+            const headHtml = `<thead><tr style="background:#f1f5f9;">${mappedHeaders.map(h => `<th style="padding:6px 8px; border-bottom:1px solid var(--line); text-align:left; white-space:nowrap;">${escH(h)}</th>`).join('')}</tr></thead>`;
+            const bodyHtml = `<tbody>${parsedCsvImportRows.slice(0, 10).map(obj =>
+                `<tr>${mappedHeaders.map(h => `<td style="padding:5px 8px; border-bottom:1px solid var(--line); white-space:nowrap;">${escH(obj[h] || '')}</td>`).join('')}</tr>`
+            ).join('')}</tbody>`;
+            tbl.innerHTML = headHtml + bodyHtml;
+            wrap.style.display = 'block';
+            btn.disabled = false;
+            btn.textContent = `🚀 Import ${parsedCsvImportRows.length} Registration${parsedCsvImportRows.length > 1 ? 's' : ''}`;
+        };
+        reader.readAsText(file);
+    }
+
+    async function generateNextRegNumber(evData) {
+        if (!evData || !evData.regSettings || !evData.regSettings.enabled) return '';
+        const prefix = evData.regSettings.prefix || 'REG';
+        const startNumStr = evData.regSettings.startNum || '0001';
+        const year = evData.regSettings.year || new Date().getFullYear();
+        let startNum = parseInt(startNumStr, 10);
+        if (isNaN(startNum)) startNum = 1;
+        const padLength = startNumStr.length;
+
+        const counterRef = db.collection('counters').doc(slug);
+        return await db.runTransaction(async (tx) => {
+            const doc = await tx.get(counterRef);
+            let nextNum = startNum;
+            if (doc.exists) {
+                const cData = doc.data() || {};
+                nextNum = (cData.count || 0) + 1;
+                if (nextNum < startNum) nextNum = startNum;
+            }
+            tx.set(counterRef, { count: nextNum }, { merge: true });
+            const padded = String(nextNum).padStart(padLength, '0');
+            return `${prefix} ${padded} ${year}`;
+        });
+    }
+
+    async function runCsvImport() {
+        if (!parsedCsvImportRows.length) return;
+        const btn = document.getElementById('csvDoImportBtn');
+        const logBox = document.getElementById('csvImportLog');
+        const defaultStatus = document.getElementById('csvImportDefaultStatus')?.value || 'Approved';
+        const evData = window.currentEventDocData || {};
+
+        btn.disabled = true;
+        logBox.style.display = 'block';
+        logBox.innerHTML = '';
+
+        let okCount = 0, failCount = 0;
+        for (let i = 0; i < parsedCsvImportRows.length; i++) {
+            const rowObj = { ...parsedCsvImportRows[i] };
+            btn.textContent = `Importing ${i + 1}/${parsedCsvImportRows.length}...`;
+            try {
+                const regNumber = await generateNextRegNumber(evData);
+                if (regNumber) rowObj['Registration Number'] = regNumber;
+
+                await db.collection('registrations').add({
+                    event_slug: slug,
+                    data: rowObj,
+                    reg_number: regNumber || '',
+                    status: defaultStatus,
+                    source: 'csv_import',
+                    createdAt: new Date().toISOString()
+                });
+                okCount++;
+                const displayName = resolveAttendeeName(rowObj);
+                logBox.innerHTML += `<div style="color:#16a34a;">✅ Row ${i + 1}: <strong>${escH(displayName)}</strong>${regNumber ? ` → <code>${escH(regNumber)}</code>` : ''}</div>`;
+            } catch (err) {
+                failCount++;
+                logBox.innerHTML += `<div style="color:#dc2626;">❌ Row ${i + 1}: ${escH(err.message)}</div>`;
+            }
+            logBox.scrollTop = logBox.scrollHeight;
+        }
+
+        btn.textContent = `✅ Imported ${okCount}/${parsedCsvImportRows.length}`;
+        logBox.innerHTML += `<div style="margin-top:6px; font-weight:600; color:#0f172a;">Finished: ${okCount} imported${failCount ? `, ${failCount} failed` : ''}. Refreshing table...</div>`;
+        await loadData();
     }
 
     // Check WhatsApp connector status on page load

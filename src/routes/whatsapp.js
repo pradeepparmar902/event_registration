@@ -97,7 +97,9 @@ router.post('/send', async (req, res) => {
     sessionId = 'default',
     to,
     text,
+    bannerImageUrl,
     imageUrl,
+    videoUrl,
     documentUrl,
     fileName,
     mimetype,
@@ -106,16 +108,54 @@ router.post('/send', async (req, res) => {
   if (!to) {
     return res.status(400).json({ error: 'Field "to" (phone number) is required.' });
   }
-  if (!text && !imageUrl && !documentUrl) {
-    return res.status(400).json({ error: 'Provide "text", "imageUrl", or "documentUrl".' });
+  if (!text && !bannerImageUrl && !imageUrl && !videoUrl && !documentUrl) {
+    return res.status(400).json({ error: 'Provide "text", "bannerImageUrl", "imageUrl", "videoUrl", or "documentUrl".' });
   }
 
   try {
     let result;
+    const bannerMedia = resolveMediaSource(bannerImageUrl);
+    const vidMedia = resolveMediaSource(videoUrl);
     const docMedia = resolveMediaSource(documentUrl);
     const imgMedia = resolveMediaSource(imageUrl);
+    const hasExtraAttachment = !!(vidMedia || docMedia || imgMedia);
 
-    if (docMedia) {
+    // If Header Banner is enabled:
+    // - No other attachment: send 1 single image message (Banner on top + full message as caption)
+    // - With another attachment (PDF/Video/Image): send Banner + Message first, then follow with the attachment
+    if (bannerMedia) {
+      result = await waService.sendMedia(sessionId, to, {
+        image: bannerMedia.source,
+        caption: text || '',
+      });
+      if (hasExtraAttachment) {
+        if (vidMedia) {
+          result = await waService.sendMedia(sessionId, to, {
+            video: vidMedia.source,
+            mimetype: mimetype || vidMedia.detectedMime || 'video/mp4',
+            caption: '',
+          });
+        } else if (docMedia) {
+          result = await waService.sendMedia(sessionId, to, {
+            document: docMedia.source,
+            mimetype: mimetype || docMedia.detectedMime || 'application/pdf',
+            fileName: (fileName && String(fileName).trim()) || 'document.pdf',
+            caption: '',
+          });
+        } else if (imgMedia) {
+          result = await waService.sendMedia(sessionId, to, {
+            image: imgMedia.source,
+            caption: '',
+          });
+        }
+      }
+    } else if (vidMedia) {
+      result = await waService.sendMedia(sessionId, to, {
+        video: vidMedia.source,
+        mimetype: mimetype || vidMedia.detectedMime || 'video/mp4',
+        caption: text || '',
+      });
+    } else if (docMedia) {
       result = await waService.sendMedia(sessionId, to, {
         document: docMedia.source,
         mimetype: mimetype || docMedia.detectedMime || 'application/pdf',

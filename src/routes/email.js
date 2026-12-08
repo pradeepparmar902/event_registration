@@ -36,9 +36,9 @@ router.post('/test', async (req, res) => {
 });
 
 router.post('/send', async (req, res) => {
-  const { sessionId = 'default', to, subject, text, html, imageUrl, documentUrl, fileName, mimetype } = req.body || {};
+  const { sessionId = 'default', to, subject, text, html, bannerImageUrl, imageUrl, videoUrl, documentUrl, fileName, mimetype } = req.body || {};
   try {
-    const media = (imageUrl || documentUrl) ? { imageUrl, documentUrl, fileName, mimetype } : null;
+    const media = (bannerImageUrl || imageUrl || videoUrl || documentUrl) ? { bannerImageUrl, imageUrl, videoUrl, documentUrl, fileName, mimetype } : null;
     const result = await emailService.sendEmail(sessionId, { to, subject, text, html, media });
     res.json({ ok: true, result });
   } catch (err) {

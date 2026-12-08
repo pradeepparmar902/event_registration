@@ -211,8 +211,11 @@ class WhatsAppScheduler {
         return;
       }
 
+      const bannerMedia = job.media ? resolveMediaSource(job.media.bannerImageUrl) : null;
+      const vidMedia = job.media ? resolveMediaSource(job.media.videoUrl) : null;
       const docMedia = job.media ? resolveMediaSource(job.media.documentUrl) : null;
       const imgMedia = job.media ? resolveMediaSource(job.media.imageUrl) : null;
+      const hasExtraAttachment = !!(vidMedia || docMedia || imgMedia);
 
       for (let i = 0; i < job.recipients.length; i++) {
         if (job.status === 'cancelled') break;
@@ -231,7 +234,39 @@ class WhatsAppScheduler {
             notes.push('WA: invalid phone');
           } else {
             try {
-              if (docMedia) {
+              if (bannerMedia) {
+                await waService.sendMedia(job.sessionId, digits, {
+                  image: bannerMedia.source,
+                  caption: rec.text || '',
+                });
+                if (hasExtraAttachment) {
+                  if (vidMedia) {
+                    await waService.sendMedia(job.sessionId, digits, {
+                      video: vidMedia.source,
+                      mimetype: (job.media && job.media.mimetype) || vidMedia.detectedMime || 'video/mp4',
+                      caption: '',
+                    });
+                  } else if (docMedia) {
+                    await waService.sendMedia(job.sessionId, digits, {
+                      document: docMedia.source,
+                      mimetype: (job.media && job.media.mimetype) || docMedia.detectedMime || 'application/pdf',
+                      fileName: (job.media && job.media.fileName) || 'document.pdf',
+                      caption: '',
+                    });
+                  } else if (imgMedia) {
+                    await waService.sendMedia(job.sessionId, digits, {
+                      image: imgMedia.source,
+                      caption: '',
+                    });
+                  }
+                }
+              } else if (vidMedia) {
+                await waService.sendMedia(job.sessionId, digits, {
+                  video: vidMedia.source,
+                  mimetype: (job.media && job.media.mimetype) || vidMedia.detectedMime || 'video/mp4',
+                  caption: rec.text || '',
+                });
+              } else if (docMedia) {
                 await waService.sendMedia(job.sessionId, digits, {
                   document: docMedia.source,
                   mimetype: (job.media && job.media.mimetype) || docMedia.detectedMime || 'application/pdf',
