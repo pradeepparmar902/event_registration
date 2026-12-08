@@ -18,6 +18,7 @@ async function start() {
   const eventRoutes = require('./routes/events');
   const publicRoutes = require('./routes/public');
   const whatsappRoutes = require('./routes/whatsapp');
+  const emailRoutes = require('./routes/email');
 
   const app = express();
   app.use((req, res, next) => {
@@ -38,8 +39,9 @@ async function start() {
   app.use('/api/events', eventRoutes);       // organizer-side, requires login
   app.use('/api/public', publicRoutes);      // attendee-side, no auth
   app.use('/api/whatsapp', whatsappRoutes);  // built-in WhatsApp Baileys engine
+  app.use('/api/email', emailRoutes);        // built-in Email SMTP engine
 
-  app.get('/health', (req, res) => res.json({ ok: true, whatsappBuiltin: true }));
+  app.get('/health', (req, res) => res.json({ ok: true, whatsappBuiltin: true, emailBuiltin: true }));
 
   const PORT = process.env.PORT || 4000;
   const server = app.listen(PORT, () => {

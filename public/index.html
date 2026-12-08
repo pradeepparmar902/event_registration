@@ -571,7 +571,7 @@
   <nav class="module-tabs" aria-label="Sub-Workspace Modules">
     <button type="button" class="mod-tab active" data-tab="form" onclick="switchModuleTab('form')">📝 Form &amp; QR</button>
     <button type="button" class="mod-tab" data-tab="registrations" onclick="switchModuleTab('registrations')">📊 Registrations</button>
-    <button type="button" class="mod-tab" data-tab="whatsapp" onclick="switchModuleTab('whatsapp')">💬 WhatsApp CRM</button>
+    <button type="button" class="mod-tab" data-tab="whatsapp" onclick="switchModuleTab('whatsapp')">📣 WhatsApp &amp; Email</button>
     <button type="button" class="mod-tab" data-tab="lms" onclick="switchModuleTab('lms')">📚 LMS &amp; Materials</button>
     <button type="button" class="mod-tab" data-tab="attendance" onclick="switchModuleTab('attendance')">✅ Attendance</button>
     <button type="button" class="mod-tab" data-tab="notes" onclick="switchModuleTab('notes')">🗒 Notes &amp; Notices</button>
@@ -800,31 +800,90 @@
     </div>
   </div>
 
-  <!-- WhatsApp CRM Tab -->
+  <!-- Unified WhatsApp & Email CRM Tab -->
   <div class="mod-panel" id="panel-whatsapp">
     <!-- Top Connection & Guardrails Bar -->
     <div class="studio-card" style="margin-bottom:18px; padding:14px 18px;">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-          <strong style="font-size:0.96rem;">💬 WhatsApp CRM Hub</strong>
-          <span class="badge-pill" id="studioWaBadge">Checking...</span>
-          <button type="button" class="btn btn-ghost" style="padding:5px 10px; font-size:0.78rem;" onclick="toggleWaConnectorDrawer()">⚙ Connector / QR</button>
-          <button type="button" class="btn" style="background:#16a34a; padding:5px 12px; font-size:0.78rem;" onclick="connectStudioWa(true, false)">Connect / Show QR</button>
-          <button type="button" class="btn btn-ghost" style="padding:5px 10px; font-size:0.78rem;" title="Clear stale WhatsApp session and generate a brand new QR code" onclick="connectStudioWa(true, true)">🔄 Fresh QR</button>
-          <button type="button" class="btn btn-ghost" id="studioWaDiscBtn" style="display:none; color:#dc2626; padding:5px 10px; font-size:0.78rem;" onclick="disconnectStudioWa()">Disconnect</button>
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <strong style="font-size:0.96rem;">📣 WhatsApp &amp; Email CRM</strong>
+          <span class="badge-pill" id="studioWaBadge">WA: Checking...</span>
+          <span class="badge-pill" id="studioEmailBadge">Email: Checking...</span>
+          <button type="button" class="btn btn-ghost" style="padding:5px 10px; font-size:0.78rem;" onclick="toggleWaConnectorDrawer()">⚙ WA / QR</button>
+          <button type="button" class="btn" style="background:#16a34a; padding:5px 11px; font-size:0.78rem;" onclick="connectStudioWa(true, false)">Connect WA</button>
+          <button type="button" class="btn btn-ghost" style="padding:5px 9px; font-size:0.78rem;" title="Clear stale WhatsApp session and generate a brand new QR code" onclick="connectStudioWa(true, true)">🔄 Fresh QR</button>
+          <button type="button" class="btn btn-ghost" id="studioWaDiscBtn" style="display:none; color:#dc2626; padding:5px 9px; font-size:0.78rem;" onclick="disconnectStudioWa()">Disconnect WA</button>
+          <button type="button" class="btn btn-outline" style="padding:5px 10px; font-size:0.78rem;" onclick="toggleEmailConfigDrawer()">📧 Email SMTP</button>
+          <button type="button" class="btn btn-ghost" style="padding:5px 10px; font-size:0.78rem; color:#2563eb; border-color:#bfdbfe;" onclick="openWaSetupGuideModal()">❓ Setup Guide</button>
         </div>
         <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:0.8rem;">
           <label style="display:flex; align-items:center; gap:5px; color:var(--muted);">
             Country Code:
-            <input type="text" id="waCrmCountryCode" value="91" style="width:52px; padding:4px 6px; font-size:0.8rem; margin:0;" oninput="localStorage.setItem('wa_default_cc', this.value.trim())">
+            <input type="text" id="waCrmCountryCode" value="91" style="width:52px; padding:4px 6px; font-size:0.8rem; margin:0;" oninput="localStorage.setItem('wa_default_cc', this.value.trim()); updateWaCrmSelectionBadge();">
           </label>
-          <label style="display:flex; align-items:center; gap:5px; color:var(--muted);" title="Random delay between messages to keep your WhatsApp number safe">
+          <label style="display:flex; align-items:center; gap:5px; color:var(--muted);" title="Random delay between messages to keep your accounts safe">
             Safe Delay (sec):
             <input type="number" id="waCrmDelayMin" value="3" min="1" max="60" style="width:48px; padding:4px 6px; font-size:0.8rem; margin:0;">
             –
             <input type="number" id="waCrmDelayMax" value="7" min="1" max="120" style="width:48px; padding:4px 6px; font-size:0.8rem; margin:0;">
           </label>
           <button type="button" class="btn btn-outline" style="padding:5px 12px; font-size:0.78rem;" onclick="loadWaCrmAttendees()">🔄 Sync Attendees</button>
+        </div>
+      </div>
+
+      <!-- Collapsible Email SMTP Configuration Drawer -->
+      <div id="emailConfigDrawer" style="display:none; margin-top:14px; padding-top:14px; border-top:1px solid var(--line);">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+          <div>
+            <strong style="font-size:0.88rem;">📧 Email SMTP Settings</strong>
+            <div class="studio-muted" style="font-size:0.76rem;">For Gmail, regular passwords are blocked by Google — use a 16-character <strong>App Password</strong>: <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener" style="color:#2563eb; font-weight:600;">Generate Gmail App Password ↗</a> (requires 2-Step Verification).</div>
+          </div>
+          <button type="button" class="ws-icon-btn" onclick="toggleEmailConfigDrawer(false)" title="Close">✕</button>
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:10px; margin-bottom:10px;">
+          <div>
+            <label class="field-label" style="margin-top:0;">Email Provider</label>
+            <select id="emailProviderSel" onchange="onEmailProviderChange()" style="margin:0; font-size:0.82rem;">
+              <option value="gmail">Gmail (smtp.gmail.com)</option>
+              <option value="outlook">Outlook / Office 365</option>
+              <option value="zoho">Zoho Mail</option>
+              <option value="yahoo">Yahoo Mail</option>
+              <option value="custom">Custom SMTP Server</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" style="margin-top:0;">Sender Display Name</label>
+            <input type="text" id="emailFromNameInp" placeholder="e.g. Pradeep Training Academy" style="margin:0; font-size:0.82rem;">
+          </div>
+          <div>
+            <label class="field-label" style="margin-top:0;">Email Address (SMTP User)</label>
+            <input type="email" id="emailUserInp" placeholder="you@gmail.com" style="margin:0; font-size:0.82rem;">
+          </div>
+          <div>
+            <label class="field-label" style="margin-top:0;">Password / App Password</label>
+            <input type="password" id="emailPassInp" placeholder="xxxx xxxx xxxx xxxx" style="margin:0; font-size:0.82rem;">
+          </div>
+        </div>
+        <div id="emailCustomSmtpRow" style="display:none; grid-template-columns:2fr 1fr 1fr; gap:10px; margin-bottom:10px;">
+          <div>
+            <label class="field-label" style="margin-top:0;">SMTP Host</label>
+            <input type="text" id="emailHostInp" placeholder="smtp.yourdomain.com" style="margin:0; font-size:0.82rem;">
+          </div>
+          <div>
+            <label class="field-label" style="margin-top:0;">Port</label>
+            <input type="number" id="emailPortInp" value="587" style="margin:0; font-size:0.82rem;">
+          </div>
+          <div style="display:flex; align-items:flex-end; padding-bottom:6px;">
+            <label style="display:flex; align-items:center; gap:6px; font-size:0.8rem; cursor:pointer;">
+              <input type="checkbox" id="emailSecureChk" style="width:auto; margin:0;"> SSL/TLS (465)
+            </label>
+          </div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <button type="button" class="btn" id="emailSaveCfgBtn" style="background:#2563eb; padding:6px 14px; font-size:0.8rem;" onclick="saveEmailSmtpConfig()">💾 Save &amp; Verify SMTP</button>
+          <button type="button" class="btn btn-outline" id="emailTestBtn" style="padding:6px 12px; font-size:0.8rem; display:none;" onclick="sendTestEmail()">✉️ Send Test Email</button>
+          <button type="button" class="btn btn-ghost" id="emailDiscBtn" style="padding:6px 10px; font-size:0.8rem; color:#dc2626; display:none;" onclick="disconnectEmailSmtp()">Remove Config</button>
+          <span id="emailCfgStatusMsg" class="studio-muted" style="font-size:0.78rem;"></span>
         </div>
       </div>
 
@@ -865,6 +924,30 @@
             <button type="button" class="ws-add-btn" onclick="saveComposerAsTemplate()">💾 Save Template</button>
           </div>
         </h3>
+
+        <!-- Channel Selector (WhatsApp / Email / Both) -->
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding:9px 12px; border:1px solid var(--line); border-radius:9px; background:var(--paper); margin-bottom:12px;">
+          <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
+            <span style="font-size:0.78rem; font-weight:600; color:var(--muted);">Send Via:</span>
+            <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.84rem; font-weight:600; cursor:pointer;">
+              <input type="checkbox" id="waChanWhatsapp" checked onchange="onCrmChannelChange()" style="width:auto; margin:0; accent-color:#16a34a;"> 💬 WhatsApp
+            </label>
+            <label style="display:inline-flex; align-items:center; gap:6px; font-size:0.84rem; font-weight:600; cursor:pointer;">
+              <input type="checkbox" id="waChanEmail" onchange="onCrmChannelChange()" style="width:auto; margin:0; accent-color:#2563eb;"> 📧 Email
+            </label>
+          </div>
+          <div style="display:flex; gap:5px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-ghost" style="padding:3px 8px; font-size:0.72rem;" onclick="setCrmChannels(true, false)">WA Only</button>
+            <button type="button" class="btn btn-ghost" style="padding:3px 8px; font-size:0.72rem;" onclick="setCrmChannels(false, true)">Email Only</button>
+            <button type="button" class="btn btn-ghost" style="padding:3px 8px; font-size:0.72rem;" onclick="setCrmChannels(true, true)">Both</button>
+          </div>
+        </div>
+
+        <!-- Email Subject Row (shown when Email channel is selected) -->
+        <div id="waCrmEmailSubjectRow" style="display:none; margin-bottom:10px;">
+          <label class="field-label" style="margin-top:0;">📧 Email Subject</label>
+          <input type="text" id="waCrmEmailSubject" placeholder="e.g. Registration Confirmed — {{event_name}}" oninput="updateWaCrmPreview()" style="width:100%; margin:0; font-size:0.84rem;">
+        </div>
 
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
           <label class="field-label" style="margin:0;">Message Text</label>
@@ -1142,6 +1225,105 @@
 </main>
 </div> <!-- End app-shell -->
 </div> <!-- End appContainer -->
+
+<!-- In-App Trainer Setup & Usage Guide Modal -->
+<div class="ws-modal-backdrop" id="waSetupGuideModal">
+  <div class="ws-modal" style="max-width:680px; width:96%;">
+    <div class="ws-modal-head">
+      <h3>📖 Trainer Setup &amp; Navigation Guide — WhatsApp &amp; Email</h3>
+      <button type="button" class="ws-icon-btn" style="font-size:1.1rem;" onclick="closeWaSetupGuideModal()">✕</button>
+    </div>
+    <div style="display:flex; gap:6px; flex-wrap:wrap; padding:10px 18px; border-bottom:1px solid var(--line); background:var(--paper);">
+      <button type="button" class="btn btn-ghost wa-guide-tab" data-guide="wa" onclick="switchWaGuideTab('wa')" style="padding:5px 10px; font-size:0.76rem;">📱 1. Connect WhatsApp</button>
+      <button type="button" class="btn btn-ghost wa-guide-tab" data-guide="email" onclick="switchWaGuideTab('email')" style="padding:5px 10px; font-size:0.76rem;">📧 2. Gmail &amp; SMTP</button>
+      <button type="button" class="btn btn-ghost wa-guide-tab" data-guide="compose" onclick="switchWaGuideTab('compose')" style="padding:5px 10px; font-size:0.76rem;">✍️ 3. Audience &amp; Send</button>
+      <button type="button" class="btn btn-ghost wa-guide-tab" data-guide="sched" onclick="switchWaGuideTab('sched')" style="padding:5px 10px; font-size:0.76rem;">⏰ 4. Schedule &amp; Fixes</button>
+    </div>
+    <div class="ws-modal-body" style="max-height:64vh; overflow-y:auto; font-size:0.84rem; line-height:1.6;">
+      <!-- Tab 1: Connect WhatsApp -->
+      <div class="wa-guide-pane" id="waGuidePane-wa">
+        <h4 style="margin:0 0 8px;">📱 Connect Your Mobile WhatsApp (One-Time Setup)</h4>
+        <ol style="padding-left:18px; margin:0 0 12px;">
+          <li>Click the green <strong>Connect WA</strong> button in the top bar.</li>
+          <li>Wait 3–5 seconds for the <strong>QR Code</strong> to appear.</li>
+          <li>Open <strong>WhatsApp</strong> (or WhatsApp Business) on your phone:
+            <ul>
+              <li><strong>Android:</strong> Tap <strong>⋮ (top-right)</strong> → <strong>Linked devices</strong> → <strong>Link a device</strong>.</li>
+              <li><strong>iPhone:</strong> Tap <strong>Settings (bottom-right)</strong> → <strong>Linked Devices</strong> → <strong>Link a Device</strong>.</li>
+            </ul>
+          </li>
+          <li>Scan the QR code on your screen. The top badge turns green: <span class="badge-pill green">Connected (+91...)</span>.</li>
+        </ol>
+        <div class="note-item" style="background:#f0fdf4; border-color:#bbf7d0;">
+          <strong>💡 Quick Tips:</strong>
+          <ul style="padding-left:18px; margin:4px 0 0;">
+            <li><strong>QR stuck on "Generating..."?</strong> Click <strong>🔄 Fresh QR</strong> in the top bar to clear stale sessions and generate a brand-new QR.</li>
+            <li><strong>Switch number:</strong> Click <strong>Disconnect WA</strong>, then scan with your other phone.</li>
+            <li><strong>Account Safety:</strong> Keep <strong>Safe Delay</strong> at <code>3–7 sec</code> (or <code>5–10s</code> for 100+ contacts) so WhatsApp never flags your number.</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Tab 2: Gmail App Password & SMTP -->
+      <div class="wa-guide-pane" id="waGuidePane-email" style="display:none;">
+        <h4 style="margin:0 0 8px;">📧 Connect Gmail Using a 16-Character App Password</h4>
+        <div class="note-item" style="background:#fef3c7; border-color:#fde68a; margin-bottom:10px;">
+          ⚠️ <strong>Important:</strong> Google blocks regular Gmail login passwords for SMTP (<code>535 BadCredentials</code>). You must generate a free <strong>16-character App Password</strong> once.
+        </div>
+        <ol style="padding-left:18px; margin:0 0 12px;">
+          <li><strong>Enable 2-Step Verification</strong> (skip if already ON): Go to <a href="https://myaccount.google.com/security" target="_blank" rel="noopener" style="color:#2563eb; font-weight:600;">myaccount.google.com/security ↗</a> → turn ON <strong>2-Step Verification</strong>.</li>
+          <li><strong>Generate App Password:</strong> Open <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener" style="color:#2563eb; font-weight:600;">myaccount.google.com/apppasswords ↗</a>, type <strong>Trainer Studio</strong> as the App Name, and click <strong>Create</strong>.</li>
+          <li><strong>Copy the 16-letter code</strong> (e.g. <code>abcd efgh ijkl mnop</code>) before closing the popup.</li>
+          <li>In this app, click <strong>📧 Email SMTP</strong> in the top bar → pick <strong>Gmail</strong> → enter your Display Name, full Gmail address, and paste the <strong>16-letter App Password</strong>.</li>
+          <li>Click <strong>💾 Save &amp; Verify SMTP</strong>, then click <strong>✉️ Send Test Email</strong> to verify inbox delivery!</li>
+        </ol>
+        <div class="note-item">
+          <strong>Other Email Providers:</strong> You can also select <strong>Outlook / Office 365</strong>, <strong>Zoho Mail</strong>, <strong>Yahoo Mail</strong>, or <strong>Custom SMTP Server</strong> (enter your domain's SMTP Host &amp; Port) inside the same drawer.
+        </div>
+      </div>
+
+      <!-- Tab 3: Audience, Templates & Sending -->
+      <div class="wa-guide-pane" id="waGuidePane-compose" style="display:none;">
+        <h4 style="margin:0 0 8px;">🎯 Step 1: Target Your Audience (Right Panel)</h4>
+        <ul style="padding-left:18px; margin:0 0 12px;">
+          <li>Click <strong>🔄 Sync Attendees</strong> whenever new students register.</li>
+          <li>Filter by <strong>All Registered</strong>, <strong>Registration Status</strong> (e.g. Pending / Approved), or <strong>Session Attendance</strong> (<strong>Present</strong> or <strong>Absent</strong> from the Attendance tab).</li>
+          <li>Click <strong>🔔</strong> next to any student to mark <strong>🔕 DND</strong> — DND students are automatically skipped in all campaigns.</li>
+        </ul>
+        <h4 style="margin:0 0 8px;">✍️ Step 2: Compose &amp; Send (Left Panel)</h4>
+        <ul style="padding-left:18px; margin:0 0 12px;">
+          <li><strong>Send Via:</strong> Choose <strong>WA Only</strong>, <strong>Email Only</strong>, or <strong>Both</strong> right inside the composer.</li>
+          <li><strong>Starter &amp; Custom Templates:</strong> Use <strong>⚡ Load Starter Template</strong> (Confirmation, Zoom Reminder, LMS Portal Access, Absent Follow-Up, Feedback, Next Batch) or click <strong>💾 Save Template</strong> to save your own.</li>
+          <li><strong>Merge Tags:</strong> Click chips like <code>{{name}}</code>, <code>{{reg_number}}</code>, <code>{{event_name}}</code>, <code>{{portal_link}}</code>, <code>{{group_link}}</code> to personalize every message.</li>
+          <li><strong>Attachments:</strong> Attach an Image URL, PDF URL, or <strong>Upload Local Image / PDF</strong> (up to 10 MB) — delivered on both WhatsApp &amp; Email!</li>
+          <li>Click <strong>🚀 Send</strong> → double-check names &amp; phone/email pills in the confirmation window → click <strong>✅ Send Now</strong>. Use <strong>⏸ Pause</strong> or <strong>⏹ Stop</strong> anytime.</li>
+        </ul>
+      </div>
+
+      <!-- Tab 4: Scheduling & Troubleshooting -->
+      <div class="wa-guide-pane" id="waGuidePane-sched" style="display:none;">
+        <h4 style="margin:0 0 8px;">⏰ Scheduling Messages for Later</h4>
+        <ol style="padding-left:18px; margin:0 0 12px;">
+          <li>Select your channel(s), audience, and message, then click <strong>📅 Schedule</strong>.</li>
+          <li>Pick a preset (<strong>+5 min</strong>, <strong>+15 min</strong>, <strong>+1 hour</strong>, <strong>Tomorrow 9:00 AM</strong>) or any custom Date &amp; Time.</li>
+          <li>Click <strong>⏰ Schedule Delivery</strong>. The server delivers automatically at the scheduled time — <em>even if you close your browser tab</em>.</li>
+          <li>Once delivered, the schedule automatically moves into <strong>📜 Sent Campaign History</strong> (tagged <strong>⏰ Scheduled</strong>) with an expandable <strong>👥 View Recipients</strong> report.</li>
+        </ol>
+        <h4 style="margin:0 0 8px;">🛠 Quick Troubleshooting</h4>
+        <ul style="padding-left:18px; margin:0;">
+          <li><strong>QR not loading:</strong> Click <strong>🔄 Fresh QR</strong> in the top bar.</li>
+          <li><strong>Gmail 535 error:</strong> Use a 16-character App Password, not your regular Gmail password.</li>
+          <li><strong>Email shows "Missing":</strong> Make sure your registration form in <strong>📝 Form &amp; QR</strong> includes an <strong>Email</strong> field.</li>
+          <li><strong>First email went to Yahoo/Gmail Spam:</strong> Open it in Spam and mark <strong>Not Spam / Move to Inbox</strong> once — future emails will arrive in Inbox.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="ws-modal-foot" style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:12px 18px; border-top:1px solid var(--line);">
+      <span class="studio-muted" style="font-size:0.75rem;">Tip: Always test on your own number/email before sending to a full batch.</span>
+      <button type="button" class="btn" style="background:#2563eb;" onclick="closeWaSetupGuideModal()">Got It</button>
+    </div>
+  </div>
+</div>
 
 <!-- WhatsApp Schedule Campaign Modal -->
 <div class="ws-modal-backdrop" id="waScheduleModal">
@@ -3291,10 +3473,21 @@ const WA_STARTER_TEMPLATES = {
   upsell: `Hi {{name}}, thank you for learning with us in *{{event_name}}*! 🚀\nAs a past participant, you get *early-bird access* to our upcoming batch. Reply *INTERESTED* for details!`
 };
 
+const WA_STARTER_SUBJECTS = {
+  confirm: 'Registration Confirmed — {{event_name}} (#{{reg_number}})',
+  reminder: 'Reminder: {{event_name}} is starting soon!',
+  portal: 'Your Student LMS Portal Access — {{event_name}}',
+  absent: 'We missed you today! Recording & Materials — {{event_name}}',
+  feedback: 'Thank you for attending {{event_name}} — Quick Feedback',
+  upsell: 'Early-Bird Invite: Next Batch after {{event_name}}'
+};
+
 function initWaCrmTab() {
   const ccInp = document.getElementById('waCrmCountryCode');
   if (ccInp) ccInp.value = localStorage.getItem('wa_default_cc') || '91';
   checkStudioWaStatus();
+  checkStudioEmailStatus();
+  onCrmChannelChange();
   renderWaTemplates();
   renderWaCrmHistory();
   renderWaCrmMergeTags();
@@ -3306,6 +3499,179 @@ function initWaCrmTab() {
       if (activeModuleTab === 'whatsapp') loadWaSchedules(true);
     }, 15000);
   }
+}
+
+/* ── Unified Channel & Email SMTP Helpers ── */
+function getStudioEmailApiBase() {
+  const custom = (localStorage.getItem('wa_custom_api_url') || '').trim().replace(/\/+$/, '');
+  if (custom) {
+    return custom.replace(/\/api(\/whatsapp)?$/i, '') + '/api/email';
+  }
+  if (window.location && /^https?:$/i.test(window.location.protocol)) {
+    return `${window.location.origin}/api/email`;
+  }
+  return 'http://localhost:4000/api/email';
+}
+
+function getSelectedCrmChannels() {
+  const wa = !!document.getElementById('waChanWhatsapp')?.checked;
+  const email = !!document.getElementById('waChanEmail')?.checked;
+  const list = [];
+  if (wa) list.push('whatsapp');
+  if (email) list.push('email');
+  return list;
+}
+
+function setCrmChannels(wa, email) {
+  const wEl = document.getElementById('waChanWhatsapp');
+  const eEl = document.getElementById('waChanEmail');
+  if (wEl) wEl.checked = !!wa;
+  if (eEl) eEl.checked = !!email;
+  onCrmChannelChange();
+}
+
+function onCrmChannelChange() {
+  const channels = getSelectedCrmChannels();
+  const subjRow = document.getElementById('waCrmEmailSubjectRow');
+  const subjInp = document.getElementById('waCrmEmailSubject');
+  if (subjRow) subjRow.style.display = channels.includes('email') ? 'block' : 'none';
+  if (channels.includes('email') && subjInp && !subjInp.value.trim()) {
+    subjInp.value = 'Update - {{event_name}}';
+  }
+  updateWaCrmSelectionBadge();
+  updateWaCrmPreview();
+}
+
+function formatChannelBadges(channels) {
+  const arr = Array.isArray(channels) && channels.length ? channels : ['whatsapp'];
+  return arr.map(c => c === 'email'
+    ? '<span class="badge-pill blue">📧 Email</span>'
+    : '<span class="badge-pill green">💬 WA</span>').join(' ');
+}
+
+function toggleEmailConfigDrawer(forceOpen) {
+  const drawer = document.getElementById('emailConfigDrawer');
+  if (!drawer) return;
+  const show = typeof forceOpen === 'boolean' ? forceOpen : (drawer.style.display === 'none');
+  drawer.style.display = show ? 'block' : 'none';
+  if (show) checkStudioEmailStatus();
+}
+
+function onEmailProviderChange() {
+  const p = document.getElementById('emailProviderSel')?.value || 'gmail';
+  const customRow = document.getElementById('emailCustomSmtpRow');
+  if (customRow) customRow.style.display = (p === 'custom') ? 'grid' : 'none';
+}
+
+async function checkStudioEmailStatus() {
+  const badge = document.getElementById('studioEmailBadge');
+  const testBtn = document.getElementById('emailTestBtn');
+  const discBtn = document.getElementById('emailDiscBtn');
+  if (!badge) return;
+  try {
+    const res = await fetch(`${getStudioEmailApiBase()}/status?sessionId=${encodeURIComponent(getStudioWaSessionId())}`);
+    const data = await res.json();
+    if (data.configured) {
+      badge.className = 'badge-pill green';
+      badge.textContent = `Email: ${data.fromEmail}`;
+      if (testBtn) testBtn.style.display = 'inline-flex';
+      if (discBtn) discBtn.style.display = 'inline-flex';
+      const uInp = document.getElementById('emailUserInp');
+      const nInp = document.getElementById('emailFromNameInp');
+      const pSel = document.getElementById('emailProviderSel');
+      if (uInp && !uInp.value) uInp.value = data.fromEmail || '';
+      if (nInp && !nInp.value) nInp.value = data.fromName || '';
+      if (pSel && data.provider && data.provider !== 'env') {
+        pSel.value = data.provider;
+        onEmailProviderChange();
+      }
+    } else {
+      badge.className = 'badge-pill';
+      badge.textContent = 'Email: Not configured';
+      if (testBtn) testBtn.style.display = 'none';
+      if (discBtn) discBtn.style.display = 'none';
+    }
+  } catch (e) {
+    badge.className = 'badge-pill red';
+    badge.textContent = 'Email: Offline';
+  }
+}
+
+async function saveEmailSmtpConfig() {
+  const provider = document.getElementById('emailProviderSel')?.value || 'gmail';
+  const fromName = (document.getElementById('emailFromNameInp')?.value || '').trim();
+  const user = (document.getElementById('emailUserInp')?.value || '').trim();
+  const pass = (document.getElementById('emailPassInp')?.value || '').trim();
+  const host = (document.getElementById('emailHostInp')?.value || '').trim();
+  const port = parseInt(document.getElementById('emailPortInp')?.value, 10) || 587;
+  const secure = !!document.getElementById('emailSecureChk')?.checked;
+  const msgEl = document.getElementById('emailCfgStatusMsg');
+  const btn = document.getElementById('emailSaveCfgBtn');
+
+  if (!user) {
+    if (msgEl) { msgEl.style.color = '#dc2626'; msgEl.textContent = 'Please enter your email address.'; }
+    return;
+  }
+  if (btn) { btn.disabled = true; btn.textContent = 'Verifying SMTP...'; }
+  if (msgEl) { msgEl.style.color = 'var(--muted)'; msgEl.textContent = 'Connecting to mail server...'; }
+
+  try {
+    const res = await fetch(`${getStudioEmailApiBase()}/config`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sessionId: getStudioWaSessionId(),
+        provider, fromName, user, pass,
+        ...(provider === 'custom' ? { host, port, secure } : {})
+      })
+    });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || 'SMTP verification failed');
+    if (msgEl) { msgEl.style.color = '#16a34a'; msgEl.textContent = `✅ Connected as ${data.fromEmail}!`; }
+    document.getElementById('emailPassInp').value = '';
+    checkStudioEmailStatus();
+    showToast('Email SMTP connected!');
+  } catch (err) {
+    if (msgEl) { msgEl.style.color = '#dc2626'; msgEl.textContent = `❌ ${err.message}`; }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '💾 Save & Verify SMTP'; }
+  }
+}
+
+async function sendTestEmail() {
+  const msgEl = document.getElementById('emailCfgStatusMsg');
+  if (msgEl) { msgEl.style.color = 'var(--muted)'; msgEl.textContent = 'Sending test email...'; }
+  try {
+    const res = await fetch(`${getStudioEmailApiBase()}/test`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sessionId: getStudioWaSessionId() })
+    });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || 'Test email failed');
+    if (msgEl) { msgEl.style.color = '#16a34a'; msgEl.textContent = `✅ Test email sent to ${data.result.to}!`; }
+    showToast('Test email sent!');
+  } catch (err) {
+    if (msgEl) { msgEl.style.color = '#dc2626'; msgEl.textContent = `❌ ${err.message}`; }
+  }
+}
+
+async function disconnectEmailSmtp() {
+  const ok = await showWaConfirmModal({
+    title: 'Remove Email SMTP Config',
+    bodyHtml: '<p style="margin:0; font-size:0.86rem;">Remove your saved SMTP settings from this server?</p>',
+    okText: 'Remove',
+    okColor: '#dc2626'
+  });
+  if (!ok) return;
+  await fetch(`${getStudioEmailApiBase()}/disconnect`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sessionId: getStudioWaSessionId() })
+  });
+  checkStudioEmailStatus();
+  const msgEl = document.getElementById('emailCfgStatusMsg');
+  if (msgEl) msgEl.textContent = 'SMTP settings removed.';
 }
 
 function toggleWaConnectorDrawer(forceOpen) {
@@ -3380,6 +3746,25 @@ async function checkStudioWaStatus() {
     if (disc) disc.style.display = 'none';
   }
 }
+function openWaSetupGuideModal(tab) {
+  switchWaGuideTab(tab || 'wa');
+  document.getElementById('waSetupGuideModal')?.classList.add('open');
+}
+function closeWaSetupGuideModal() {
+  document.getElementById('waSetupGuideModal')?.classList.remove('open');
+}
+function switchWaGuideTab(tab) {
+  document.querySelectorAll('.wa-guide-pane').forEach(p => {
+    p.style.display = (p.id === 'waGuidePane-' + tab) ? 'block' : 'none';
+  });
+  document.querySelectorAll('.wa-guide-tab').forEach(b => {
+    const active = b.getAttribute('data-guide') === tab;
+    b.style.background = active ? '#2563eb' : '';
+    b.style.color = active ? '#fff' : '';
+    b.style.borderColor = active ? '#2563eb' : '';
+  });
+}
+
 let _waConfirmResolver = null;
 function showWaConfirmModal({ title, bodyHtml, okText = 'Confirm', okColor = '#16a34a', showCancel = true }) {
   return new Promise((resolve) => {
@@ -3414,6 +3799,32 @@ function detectPhoneKey(raw) {
     keys.find(k => /\b(contact|tel|telephone)\b/i.test(k)) ||
     null
   );
+}
+
+function detectFullName(raw) {
+  if (!raw || typeof raw !== 'object') return 'Participant';
+  if (raw['Full name'] && String(raw['Full name']).trim()) return String(raw['Full name']).trim();
+  const keys = Object.keys(raw);
+  const splitFirst = keys.find(k => /-\s*Name$/i.test(k));
+  if (splitFirst) {
+    const base = splitFirst.replace(/-\s*Name$/i, '').trim();
+    const parts = [
+      raw[`${base} - Name`],
+      raw[`${base} - Middle`],
+      raw[`${base} - Surname`]
+    ].map(v => String(v || '').trim()).filter(Boolean);
+    if (parts.length) return parts.join(' ');
+  }
+  const nameKey = keys.find(k => /name/i.test(k) && !/event|surname|middle/i.test(k))
+    || keys.find(k => /name/i.test(k) && !/event/i.test(k));
+  return nameKey && String(raw[nameKey] || '').trim() ? String(raw[nameKey]).trim() : 'Participant';
+}
+
+function detectEmailKey(raw) {
+  const keys = Object.keys(raw || {}).filter(k => !/_raw$/i.test(k));
+  const byName = keys.find(k => /\b(email|e-mail|mail)\b/i.test(k)) || keys.find(k => /email/i.test(k));
+  if (byName) return byName;
+  return keys.find(k => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(raw[k] || '').trim())) || null;
 }
 
 let studioWaPollTimer = null;
@@ -3511,13 +3922,14 @@ async function loadWaCrmAttendees() {
     snap.forEach(doc => {
       const d = doc.data();
       const raw = d.data || {};
-      const nameKey = Object.keys(raw).find(k => /name/i.test(k) && !/event/i.test(k));
       const phoneKey = detectPhoneKey(raw);
+      const emailKey = detectEmailKey(raw);
       waCrmAttendees.push({
         id: doc.id,
         reg: d.reg_number || raw['Registration Number'] || '',
-        name: nameKey ? String(raw[nameKey] || 'Participant').trim() : 'Participant',
+        name: detectFullName(raw),
         phone: phoneKey ? String(raw[phoneKey] || '').trim() : '',
+        email: emailKey ? String(raw[emailKey] || '').trim() : '',
         status: d.status || 'Pending',
         waLastSent: d.wa_last_sent || '',
         raw
@@ -3587,6 +3999,7 @@ function renderWaCrmAudienceList() {
     if (!q) return true;
     return (a.name || '').toLowerCase().includes(q)
       || (a.phone || '').toLowerCase().includes(q)
+      || (a.email || '').toLowerCase().includes(q)
       || (a.reg || '').toLowerCase().includes(q);
   });
 
@@ -3614,7 +4027,7 @@ function renderWaCrmAudienceList() {
             ${escapeHtml(a.name)} ${a.reg ? `<span class="studio-muted" style="font-weight:400;">(${escapeHtml(a.reg)})</span>` : ''}
           </div>
           <div class="studio-muted" style="font-size:0.74rem;">
-            ${escapeHtml(a.phone || 'No phone')} • <span class="badge-pill" style="font-size:0.68rem;">${escapeHtml(a.status)}</span>
+            ${escapeHtml(a.phone || 'No phone')}${a.email ? ` • 📧 ${escapeHtml(a.email)}` : ''} • <span class="badge-pill" style="font-size:0.68rem;">${escapeHtml(a.status)}</span>
             ${lastSentLabel ? ` • ${escapeHtml(lastSentLabel)}` : ''}
           </div>
         </div>
@@ -3665,9 +4078,11 @@ function updateWaCrmSelectionBadge() {
   const dndMap = subWsData.waDnd || {};
   const selectedList = waCrmAttendees.filter(a => waCrmSelectedIds.has(a.id) && !dndMap[a.id]);
   const count = selectedList.length;
+  const channels = getSelectedCrmChannels();
+  const chanLabel = channels.length === 2 ? 'WA + Email' : (channels[0] === 'email' ? 'Email' : (channels[0] === 'whatsapp' ? 'WhatsApp' : 'No Channel'));
   if (badge) badge.textContent = `${count} selected`;
   if (sendBtn && !waCrmCampaignState.running) {
-    sendBtn.textContent = `🚀 Send Campaign (${count})`;
+    sendBtn.textContent = `🚀 Send via ${chanLabel} (${count})`;
   }
   if (summaryEl) {
     if (!count) {
@@ -3676,10 +4091,13 @@ function updateWaCrmSelectionBadge() {
       const cc = (document.getElementById('waCrmCountryCode')?.value || '91').trim();
       const previewChips = selectedList.slice(0, 5).map(a => {
         const ph = normalizeWaCrmPhone(a.phone, cc);
-        return `<span class="badge-pill blue" style="margin:2px 3px 2px 0; display:inline-block;">${escapeHtml(a.name)} (${ph ? '+' + escapeHtml(ph) : 'no phone'})</span>`;
+        const info = channels.includes('email') && !channels.includes('whatsapp')
+          ? (a.email || 'no email')
+          : (ph ? '+' + ph : (a.email || 'no contact'));
+        return `<span class="badge-pill blue" style="margin:2px 3px 2px 0; display:inline-block;">${escapeHtml(a.name)} (${escapeHtml(info)})</span>`;
       }).join('');
       const more = count > 5 ? `<span class="studio-muted" style="margin-left:4px;">+${count - 5} more</span>` : '';
-      summaryEl.innerHTML = `<div style="margin-bottom:4px;"><strong>📋 Sending To (${count}):</strong></div><div>${previewChips}${more}</div>`;
+      summaryEl.innerHTML = `<div style="margin-bottom:4px; display:flex; align-items:center; gap:6px; flex-wrap:wrap;"><strong>📋 Sending To (${count}):</strong> ${formatChannelBadges(channels)}</div><div>${previewChips}${more}</div>`;
     }
   }
 }
@@ -3690,8 +4108,12 @@ function applyWaCrmStarterTemplate(key) {
   const ta = document.getElementById('waCrmMsgInput');
   if (ta) {
     ta.value = WA_STARTER_TEMPLATES[key];
-    updateWaCrmPreview();
   }
+  const subjInp = document.getElementById('waCrmEmailSubject');
+  if (subjInp && WA_STARTER_SUBJECTS[key]) {
+    subjInp.value = WA_STARTER_SUBJECTS[key];
+  }
+  updateWaCrmPreview();
   const sel = document.getElementById('waStarterTemplateSel');
   if (sel) sel.value = '';
 }
@@ -3960,17 +4382,26 @@ async function waCrmSafeWait(ms, noteEl) {
 
 async function startWaCrmCampaign() {
   if (waCrmCampaignState.running) return;
+  const channels = getSelectedCrmChannels();
+  if (!channels.length) {
+    showWaConfirmModal({ title: 'Select a Channel', bodyHtml: '<p style="margin:0;">Please check <strong>💬 WhatsApp</strong>, <strong>📧 Email</strong>, or both under "Send Via".</p>', okText: 'OK', showCancel: false });
+    return;
+  }
+  const useWa = channels.includes('whatsapp');
+  const useEmail = channels.includes('email');
+
   const tpl = (document.getElementById('waCrmMsgInput')?.value || '').trim();
+  const subjectTpl = (document.getElementById('waCrmEmailSubject')?.value || 'Update — {{event_name}}').trim();
   const mediaPayload = buildWaCrmMediaPayload();
   if (!tpl && !mediaPayload.imageUrl && !mediaPayload.documentUrl) {
-    alert('Please enter a message or attach an image/PDF first.');
+    showWaConfirmModal({ title: 'Message Required', bodyHtml: '<p style="margin:0;">Please enter a message or attach an image/PDF first.</p>', okText: 'OK', showCancel: false });
     return;
   }
 
   const dndMap = subWsData.waDnd || {};
   const targets = waCrmAttendees.filter(a => waCrmSelectedIds.has(a.id) && !dndMap[a.id]);
   if (!targets.length) {
-    alert('Please select at least one non-DND attendee.');
+    showWaConfirmModal({ title: 'No Recipients Selected', bodyHtml: '<p style="margin:0;">Please select at least one non-DND attendee on the right first.</p>', okText: 'OK', showCancel: false });
     return;
   }
 
@@ -3980,34 +4411,39 @@ async function startWaCrmCampaign() {
 
   const recRowsHtml = targets.map(a => {
     const ph = normalizeWaCrmPhone(a.phone, cc);
-    const valid = ph && ph.length >= 10;
-    return `<div style="display:flex; justify-content:space-between; align-items:center; padding:6px 8px; border-bottom:1px solid var(--line-soft); font-size:0.82rem;">
+    const validPh = ph && ph.length >= 10;
+    const validEm = a.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a.email);
+    const pills = [];
+    if (useWa) pills.push(validPh ? `<span class="badge-pill green">💬 +${escapeHtml(ph)}</span>` : `<span class="badge-pill red">💬 Invalid</span>`);
+    if (useEmail) pills.push(validEm ? `<span class="badge-pill blue">📧 ${escapeHtml(a.email)}</span>` : `<span class="badge-pill red">📧 Missing</span>`);
+    return `<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:4px; padding:6px 8px; border-bottom:1px solid var(--line-soft); font-size:0.82rem;">
       <span><strong>${escapeHtml(a.name)}</strong> ${a.reg ? `<span class="studio-muted">(${escapeHtml(a.reg)})</span>` : ''}</span>
-      ${valid
-        ? `<span class="badge-pill green">+${escapeHtml(ph)}</span>`
-        : `<span class="badge-pill red">⚠️ Invalid (${escapeHtml(a.phone || 'empty')})</span>`}
+      <span style="display:flex; gap:4px; flex-wrap:wrap;">${pills.join('')}</span>
     </div>`;
   }).join('');
 
   const samplePreview = renderWaCrmMessage(tpl, targets[0]);
+  const sampleSubject = renderWaCrmMessage(subjectTpl, targets[0]);
   const attachLabel = mediaPayload.documentUrl
     ? `📄 PDF/Document (${escapeHtml(mediaPayload.fileName || 'document.pdf')})`
     : (mediaPayload.imageUrl ? '🖼️ Image attachment' : 'Text only');
 
   const confirmed = await showWaConfirmModal({
-    title: `🚀 Send WhatsApp Campaign (${targets.length})`,
+    title: `🚀 Send Campaign (${targets.length})`,
     okText: `✅ Send Now (${targets.length})`,
     okColor: '#16a34a',
     bodyHtml: `
-      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; font-size:0.78rem;">
-        <span class="badge-pill blue">👥 ${targets.length} recipient${targets.length > 1 ? 's' : ''}</span>
-        <span class="badge-pill">⏳ Safe delay: ${minSec}–${maxSec}s</span>
+      <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; font-size:0.78rem;">
+        ${formatChannelBadges(channels)}
+        <span class="badge-pill">👥 ${targets.length} recipient${targets.length > 1 ? 's' : ''}</span>
+        <span class="badge-pill">⏳ Delay: ${minSec}–${maxSec}s</span>
         <span class="badge-pill">${attachLabel}</span>
       </div>
       <div style="font-size:0.76rem; color:var(--muted); margin-bottom:4px; font-weight:600;">Recipients:</div>
-      <div style="max-height:170px; overflow-y:auto; border:1px solid var(--line); border-radius:8px; background:var(--paper); margin-bottom:12px;">
+      <div style="max-height:160px; overflow-y:auto; border:1px solid var(--line); border-radius:8px; background:var(--paper); margin-bottom:12px;">
         ${recRowsHtml}
       </div>
+      ${useEmail ? `<div style="font-size:0.78rem; margin-bottom:8px;"><strong>📧 Subject:</strong> ${escapeHtml(sampleSubject)}</div>` : ''}
       <div style="font-size:0.76rem; color:var(--muted); margin-bottom:4px; font-weight:600;">Message Preview (for ${escapeHtml(targets[0].name)}):</div>
       <div class="wa-preview-bubble">${escapeHtml(samplePreview || '(Media only)')}</div>
     `
@@ -4032,7 +4468,8 @@ async function startWaCrmCampaign() {
   if (progFill) progFill.style.width = '0%';
   if (logBox) logBox.innerHTML = '';
 
-  const apiBase = getStudioWaApiBase();
+  const waApiBase = getStudioWaApiBase();
+  const emailApiBase = getStudioEmailApiBase();
   const sessionId = getStudioWaSessionId();
   let sentCount = 0, failedCount = 0, skippedCount = 0;
   const recipientResults = [];
@@ -4049,48 +4486,79 @@ async function startWaCrmCampaign() {
 
     const a = targets[i];
     const phone = normalizeWaCrmPhone(a.phone, cc);
-    if (noteEl) noteEl.textContent = `📤 Sending ${i + 1}/${targets.length} → ${a.name} (+${phone || 'invalid'})...`;
-    if (sendBtn) sendBtn.textContent = `Sending ${i + 1}/${targets.length}...`;
+    const emailAddr = (a.email || '').trim();
+    const text = renderWaCrmMessage(tpl, a);
+    const subject = renderWaCrmMessage(subjectTpl, a);
+    const rowId = `waLogRow_${i}_${Date.now()}`;
 
-    if (!phone || phone.length < 10) {
-      skippedCount++;
-      recipientResults.push({ name: a.name, phone: a.phone || '', status: 'skipped' });
-      if (logBox) logBox.innerHTML += `<div style="color:#b45309;">⏭ ${escapeHtml(a.name)}: Skipped (invalid phone: ${escapeHtml(a.phone || 'empty')})</div>`;
-    } else {
-      const rowId = `waLogRow_${i}_${Date.now()}`;
-      if (logBox) {
-        logBox.innerHTML += `<div id="${rowId}" style="color:var(--muted);">⏳ Sending to <strong>${escapeHtml(a.name)}</strong> (+${escapeHtml(phone)})...</div>`;
-        logBox.scrollTop = logBox.scrollHeight;
-      }
-      const text = renderWaCrmMessage(tpl, a);
-      try {
-        const res = await fetch(`${apiBase}/send`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ sessionId, to: phone, text, ...mediaPayload })
-        });
-        const data = await res.json();
-        const rowEl = document.getElementById(rowId);
-        if (data.ok) {
-          sentCount++;
-          recipientResults.push({ name: a.name, phone: '+' + phone, status: 'sent' });
-          const nowIso = new Date().toISOString();
-          a.waLastSent = nowIso;
-          if (rowEl) { rowEl.style.color = '#16a34a'; rowEl.innerHTML = `✅ <strong>${escapeHtml(a.name)}</strong> (+${escapeHtml(phone)}): Sent`; }
-          if (window.db && a.id) {
-            window.db.collection('registrations').doc(a.id).update({ wa_last_sent: nowIso }).catch(() => {});
-          }
-        } else {
-          failedCount++;
-          recipientResults.push({ name: a.name, phone: '+' + phone, status: 'failed', error: data.error || 'Failed' });
-          if (rowEl) { rowEl.style.color = '#dc2626'; rowEl.innerHTML = `❌ <strong>${escapeHtml(a.name)}</strong> (+${escapeHtml(phone)}): ${escapeHtml(data.error || 'Failed')}`; }
+    if (noteEl) noteEl.textContent = `📤 Sending ${i + 1}/${targets.length} → ${a.name}...`;
+    if (sendBtn) sendBtn.textContent = `Sending ${i + 1}/${targets.length}...`;
+    if (logBox) {
+      logBox.innerHTML += `<div id="${rowId}" style="color:var(--muted);">⏳ Sending to <strong>${escapeHtml(a.name)}</strong>...</div>`;
+      logBox.scrollTop = logBox.scrollHeight;
+    }
+
+    const chNotes = [];
+    let anySent = false;
+    let anyFailed = false;
+
+    if (useWa) {
+      if (!phone || phone.length < 10) {
+        chNotes.push('WA ⏭ invalid phone');
+      } else {
+        try {
+          const res = await fetch(`${waApiBase}/send`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sessionId, to: phone, text, ...mediaPayload })
+          });
+          const data = await res.json();
+          if (data.ok) { anySent = true; chNotes.push(`WA ✅ (+${phone})`); }
+          else { anyFailed = true; chNotes.push(`WA ❌ ${data.error || 'Failed'}`); }
+        } catch (err) {
+          anyFailed = true; chNotes.push(`WA ❌ ${err.message}`);
         }
-      } catch (err) {
-        failedCount++;
-        recipientResults.push({ name: a.name, phone: '+' + phone, status: 'failed', error: err.message });
-        const rowEl = document.getElementById(rowId);
-        if (rowEl) { rowEl.style.color = '#dc2626'; rowEl.innerHTML = `❌ <strong>${escapeHtml(a.name)}</strong> (+${escapeHtml(phone)}): ${escapeHtml(err.message)}`; }
       }
+    }
+
+    if (useEmail) {
+      if (!emailAddr || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailAddr)) {
+        chNotes.push('Email ⏭ missing/invalid');
+      } else {
+        try {
+          const res = await fetch(`${emailApiBase}/send`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sessionId, to: emailAddr, subject, text, ...mediaPayload })
+          });
+          const data = await res.json();
+          if (data.ok) { anySent = true; chNotes.push(`Email ✅ (${emailAddr})`); }
+          else { anyFailed = true; chNotes.push(`Email ❌ ${data.error || 'Failed'}`); }
+        } catch (err) {
+          anyFailed = true; chNotes.push(`Email ❌ ${err.message}`);
+        }
+      }
+    }
+
+    const rowEl = document.getElementById(rowId);
+    const contactLabel = [phone ? '+' + phone : '', emailAddr].filter(Boolean).join(' / ');
+    if (anySent) {
+      sentCount++;
+      const nowIso = new Date().toISOString();
+      a.waLastSent = nowIso;
+      recipientResults.push({ name: a.name, phone: contactLabel, status: 'sent', error: chNotes.join(' • ') });
+      if (rowEl) { rowEl.style.color = '#16a34a'; rowEl.innerHTML = `✅ <strong>${escapeHtml(a.name)}</strong> — ${escapeHtml(chNotes.join(' • '))}`; }
+      if (window.db && a.id) {
+        window.db.collection('registrations').doc(a.id).update({ wa_last_sent: nowIso }).catch(() => {});
+      }
+    } else if (anyFailed) {
+      failedCount++;
+      recipientResults.push({ name: a.name, phone: contactLabel, status: 'failed', error: chNotes.join(' • ') });
+      if (rowEl) { rowEl.style.color = '#dc2626'; rowEl.innerHTML = `❌ <strong>${escapeHtml(a.name)}</strong> — ${escapeHtml(chNotes.join(' • '))}`; }
+    } else {
+      skippedCount++;
+      recipientResults.push({ name: a.name, phone: contactLabel, status: 'skipped', error: chNotes.join(' • ') });
+      if (rowEl) { rowEl.style.color = '#b45309'; rowEl.innerHTML = `⏭ <strong>${escapeHtml(a.name)}</strong> — ${escapeHtml(chNotes.join(' • '))}`; }
     }
 
     const pct = Math.round(((i + 1) / targets.length) * 100);
@@ -4111,6 +4579,7 @@ async function startWaCrmCampaign() {
     id: 'log_' + Date.now(),
     at: new Date().toISOString(),
     audience: filterMode,
+    channels,
     snippet: (tpl || '[Media attachment]').slice(0, 120),
     total: targets.length,
     sent: sentCount,
@@ -4124,7 +4593,7 @@ async function startWaCrmCampaign() {
   renderWaCrmAudienceList();
 
   waCrmCampaignState = { running: false, paused: false, stopRequested: false };
-  if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = `🚀 Send Campaign (${waCrmSelectedIds.size})`; }
+  if (sendBtn) { sendBtn.disabled = false; updateWaCrmSelectionBadge(); }
   if (pauseBtn) pauseBtn.style.display = 'none';
   if (stopBtn) stopBtn.style.display = 'none';
   if (noteEl) noteEl.textContent = `Done — ${sentCount} sent, ${failedCount} failed, ${skippedCount} skipped.`;
@@ -4162,9 +4631,11 @@ function renderWaCrmHistory() {
       : '';
     return `
     <div class="note-item">
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
-        <span style="font-size:0.76rem; color:var(--muted);">
-          ${l.scheduled ? '<span class="badge-pill blue" style="margin-right:4px;">⏰ Scheduled</span>' : ''}${escapeHtml(new Date(l.at).toLocaleString())}
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:4px;">
+        <span style="font-size:0.76rem; color:var(--muted); display:inline-flex; align-items:center; gap:4px; flex-wrap:wrap;">
+          ${formatChannelBadges(l.channels)}
+          ${l.scheduled ? '<span class="badge-pill amber">⏰ Scheduled</span>' : ''}
+          <span>${escapeHtml(new Date(l.at).toLocaleString())}</span>
         </span>
         <div style="display:flex; gap:4px;">
           <span class="badge-pill green">✅ ${l.sent}</span>
@@ -4213,7 +4684,15 @@ function setWaSchedulePreset(preset) {
 }
 
 function openWaScheduleModal() {
+  const channels = getSelectedCrmChannels();
+  if (!channels.length) {
+    showWaConfirmModal({ title: 'Select a Channel', bodyHtml: '<p style="margin:0;">Please check <strong>💬 WhatsApp</strong>, <strong>📧 Email</strong>, or both before scheduling.</p>', okText: 'OK', showCancel: false });
+    return;
+  }
+  const useWa = channels.includes('whatsapp');
+  const useEmail = channels.includes('email');
   const tpl = (document.getElementById('waCrmMsgInput')?.value || '').trim();
+  const subjectTpl = (document.getElementById('waCrmEmailSubject')?.value || 'Update — {{event_name}}').trim();
   const mediaPayload = buildWaCrmMediaPayload();
   if (!tpl && !mediaPayload.imageUrl && !mediaPayload.documentUrl) {
     showWaConfirmModal({ title: 'Message Required', bodyHtml: '<p style="margin:0;">Please enter a message or attach an image/PDF before scheduling.</p>', okText: 'OK', showCancel: false });
@@ -4230,18 +4709,27 @@ function openWaScheduleModal() {
   const cc = (document.getElementById('waCrmCountryCode')?.value || '91').trim();
   const recRows = targets.map(a => {
     const ph = normalizeWaCrmPhone(a.phone, cc);
-    const valid = ph && ph.length >= 10;
-    return `<div style="display:flex; justify-content:space-between; align-items:center; padding:5px 8px; border-bottom:1px solid var(--line-soft); font-size:0.8rem;">
+    const validPh = ph && ph.length >= 10;
+    const validEm = a.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a.email);
+    const pills = [];
+    if (useWa) pills.push(validPh ? `<span class="badge-pill green">💬 +${escapeHtml(ph)}</span>` : `<span class="badge-pill red">💬 Invalid</span>`);
+    if (useEmail) pills.push(validEm ? `<span class="badge-pill blue">📧 ${escapeHtml(a.email)}</span>` : `<span class="badge-pill red">📧 Missing</span>`);
+    return `<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:4px; padding:5px 8px; border-bottom:1px solid var(--line-soft); font-size:0.8rem;">
       <span><strong>${escapeHtml(a.name)}</strong></span>
-      ${valid ? `<span class="badge-pill green">+${escapeHtml(ph)}</span>` : `<span class="badge-pill red">⚠️ Invalid</span>`}
+      <span style="display:flex; gap:4px; flex-wrap:wrap;">${pills.join('')}</span>
     </div>`;
   }).join('');
   const samplePreview = renderWaCrmMessage(tpl, targets[0]);
+  const sampleSubject = renderWaCrmMessage(subjectTpl, targets[0]);
   const summaryBox = document.getElementById('waScheduleSummaryBox');
   if (summaryBox) {
     summaryBox.innerHTML = `
+      <div style="margin-bottom:8px; display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+        <span style="font-size:0.76rem; color:var(--muted); font-weight:600;">Channels:</span> ${formatChannelBadges(channels)}
+      </div>
       <div style="font-size:0.76rem; color:var(--muted); margin-bottom:4px; font-weight:600;">Recipients (${targets.length}):</div>
       <div style="max-height:130px; overflow-y:auto; border:1px solid var(--line); border-radius:8px; background:var(--paper); margin-bottom:10px;">${recRows}</div>
+      ${useEmail ? `<div style="font-size:0.78rem; margin-bottom:6px;"><strong>📧 Subject:</strong> ${escapeHtml(sampleSubject)}</div>` : ''}
       <div style="font-size:0.76rem; color:var(--muted); margin-bottom:4px; font-weight:600;">Preview (for ${escapeHtml(targets[0].name)}):</div>
       <div class="wa-preview-bubble">${escapeHtml(samplePreview || '(Media only)')}</div>
     `;
@@ -4265,7 +4753,9 @@ async function confirmWaScheduleCampaign() {
     return;
   }
 
+  const channels = getSelectedCrmChannels();
   const tpl = (document.getElementById('waCrmMsgInput')?.value || '').trim();
+  const subjectTpl = (document.getElementById('waCrmEmailSubject')?.value || 'Update — {{event_name}}').trim();
   const mediaPayload = buildWaCrmMediaPayload();
   const dndMap = subWsData.waDnd || {};
   const targets = waCrmAttendees.filter(a => waCrmSelectedIds.has(a.id) && !dndMap[a.id]);
@@ -4276,6 +4766,8 @@ async function confirmWaScheduleCampaign() {
   const recipients = targets.map(a => ({
     name: a.name,
     phone: normalizeWaCrmPhone(a.phone, cc),
+    email: (a.email || '').trim(),
+    subject: renderWaCrmMessage(subjectTpl, a),
     text: renderWaCrmMessage(tpl, a)
   }));
 
@@ -4289,6 +4781,7 @@ async function confirmWaScheduleCampaign() {
       body: JSON.stringify({
         sessionId: getStudioWaSessionId(),
         subWsKey: typeof FS_STORE_KEY !== 'undefined' ? FS_STORE_KEY : '',
+        channels,
         sendAt: sendDate.toISOString(),
         delayMinSec: minSec,
         delayMaxSec: maxSec,
@@ -4335,6 +4828,7 @@ async function loadWaSchedules(silent) {
             id: j.id,
             at: j.completedAt || j.sendAt || new Date().toISOString(),
             audience: 'scheduled',
+            channels: Array.isArray(j.channels) ? j.channels : ['whatsapp'],
             scheduled: true,
             snippet: j.snippet || '[Media attachment]',
             total: j.total || (j.recipients ? j.recipients.length : 0),
@@ -4344,7 +4838,7 @@ async function loadWaSchedules(silent) {
             error: j.error || '',
             recipients: (j.recipients || []).map(r => ({
               name: r.name,
-              phone: r.phone ? (String(r.phone).startsWith('+') ? r.phone : '+' + r.phone) : '',
+              phone: [r.phone ? (String(r.phone).startsWith('+') ? r.phone : '+' + r.phone) : '', r.email || ''].filter(Boolean).join(' / '),
               status: r.status,
               error: r.error || ''
             }))
@@ -4378,6 +4872,7 @@ async function loadWaSchedules(silent) {
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:4px;">
             <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
               ${statusBadge}
+              ${formatChannelBadges(j.channels)}
               <strong style="font-size:0.8rem;">📅 ${escapeHtml(new Date(j.sendAt).toLocaleString())}</strong>
               <span class="studio-muted" style="font-size:0.74rem;">(${j.total} recipient${j.total > 1 ? 's' : ''})</span>
             </div>

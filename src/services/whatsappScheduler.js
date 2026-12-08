@@ -8,6 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const { v4: uuid } = require('uuid');
 const waService = require('./whatsappBaileys');
+const emailService = require('./emailService');
 
 function resolveMediaSource(src) {
   if (!src || typeof src !== 'string') return null;
@@ -82,7 +83,7 @@ class WhatsAppScheduler {
       }));
   }
 
-  create({ sessionId = 'default', subWsKey = '', sendAt, delayMinSec = 3, delayMaxSec = 7, snippet = '', recipients = [], media = null }) {
+  create({ sessionId = 'default', subWsKey = '', sendAt, delayMinSec = 3, delayMaxSec = 7, channels = ['whatsapp'], snippet = '', recipients = [], media = null }) {
     const sid = waService.sanitizeSessionId(sessionId);
     const sendAtMs = Date.parse(sendAt);
     if (isNaN(sendAtMs)) {
@@ -90,6 +91,12 @@ class WhatsAppScheduler {
     }
     if (!Array.isArray(recipients) || !recipients.length) {
       throw new Error('At least one recipient is required.');
+    }
+    const cleanChannels = Array.isArray(channels) && channels.length
+      ? [...new Set(channels.filter(c => c === 'whatsapp' || c === 'email'))]
+      : ['whatsapp'];
+    if (!cleanChannels.length) {
+      throw new Error('Select at least one channel (WhatsApp or Email).');
     }
 
     const minS = Math.max(1, Number(delayMinSec) || 3);
@@ -99,6 +106,7 @@ class WhatsAppScheduler {
       id: 'sched_' + uuid().slice(0, 10),
       sessionId: sid,
       subWsKey: String(subWsKey || ''),
+      channels: cleanChannels,
       createdAt: new Date().toISOString(),
       sendAt: new Date(sendAtMs).toISOString(),
       sendAtMs,
@@ -116,6 +124,8 @@ class WhatsAppScheduler {
       recipients: recipients.map(r => ({
         name: String(r.name || 'Participant'),
         phone: String(r.phone || ''),
+        email: String(r.email || ''),
+        subject: String(r.subject || ''),
         text: String(r.text || ''),
         status: 'pending',
         error: '',
@@ -159,26 +169,42 @@ class WhatsAppScheduler {
     job.error = '';
     this._save();
 
-    console.log(`[WhatsAppScheduler] Running scheduled campaign ${job.id} (${job.total} recipients) for session ${job.sessionId}`);
+    const channels = Array.isArray(job.channels) && job.channels.length ? job.channels : ['whatsapp'];
+    const useWa = channels.includes('whatsapp');
+    const useEmail = channels.includes('email');
+
+    console.log(`[WhatsAppScheduler] Running scheduled campaign ${job.id} (${channels.join('+')}, ${job.total} recipients) for session ${job.sessionId}`);
 
     try {
-      // Auto-resume saved session if server restarted before scheduled time
-      if (waService.getStatus(job.sessionId) !== 'connected') {
-        const sessionFolder = path.join(waService.sessionsDir, job.sessionId);
-        if (fs.existsSync(sessionFolder)) {
-          console.log(`[WhatsAppScheduler] Auto-resuming saved WhatsApp session ${job.sessionId}...`);
-          waService.startSession(job.sessionId).catch(() => {});
-          for (let wait = 0; wait < 20; wait++) {
-            if (waService.getStatus(job.sessionId) === 'connected') break;
-            await new Promise(r => setTimeout(r, 1000));
+      let waReady = false;
+      if (useWa) {
+        if (waService.getStatus(job.sessionId) !== 'connected') {
+          const sessionFolder = path.join(waService.sessionsDir, job.sessionId);
+          if (fs.existsSync(sessionFolder)) {
+            console.log(`[WhatsAppScheduler] Auto-resuming saved WhatsApp session ${job.sessionId}...`);
+            waService.startSession(job.sessionId).catch(() => {});
+            for (let wait = 0; wait < 20; wait++) {
+              if (waService.getStatus(job.sessionId) === 'connected') break;
+              await new Promise(r => setTimeout(r, 1000));
+            }
           }
         }
+        waReady = waService.getStatus(job.sessionId) === 'connected';
       }
 
-      const status = waService.getStatus(job.sessionId);
-      if (status !== 'connected') {
+      const emailReady = useEmail ? emailService.getStatus(job.sessionId).configured : false;
+
+      if (useWa && !waReady && (!useEmail || !emailReady)) {
         job.status = 'failed';
         job.error = 'WhatsApp was not connected at the scheduled time. Please connect via QR first.';
+        job.completedAt = new Date().toISOString();
+        this._save();
+        this.activeJobIds.delete(job.id);
+        return;
+      }
+      if (useEmail && !emailReady && (!useWa || !waReady)) {
+        job.status = 'failed';
+        job.error = 'Email SMTP was not configured at the scheduled time.';
         job.completedAt = new Date().toISOString();
         this._save();
         this.activeJobIds.delete(job.id);
@@ -192,37 +218,78 @@ class WhatsAppScheduler {
         if (job.status === 'cancelled') break;
         const rec = job.recipients[i];
         const digits = String(rec.phone || '').replace(/[^0-9]/g, '');
+        const emailAddr = String(rec.email || '').trim();
+        const notes = [];
+        let anySent = false;
+        let anyFailed = false;
 
-        if (!digits || digits.length < 10) {
-          rec.status = 'skipped';
-          rec.error = 'Invalid phone number';
-          job.skipped++;
-          this._save();
-          continue;
+        if (useWa) {
+          if (!waReady) {
+            anyFailed = true;
+            notes.push('WA: not connected');
+          } else if (!digits || digits.length < 10) {
+            notes.push('WA: invalid phone');
+          } else {
+            try {
+              if (docMedia) {
+                await waService.sendMedia(job.sessionId, digits, {
+                  document: docMedia.source,
+                  mimetype: (job.media && job.media.mimetype) || docMedia.detectedMime || 'application/pdf',
+                  fileName: (job.media && job.media.fileName) || 'document.pdf',
+                  caption: rec.text || '',
+                });
+              } else if (imgMedia) {
+                await waService.sendMedia(job.sessionId, digits, {
+                  image: imgMedia.source,
+                  caption: rec.text || '',
+                });
+              } else {
+                await waService.sendMessage(job.sessionId, digits, rec.text);
+              }
+              anySent = true;
+              notes.push('WA ✅');
+            } catch (err) {
+              anyFailed = true;
+              notes.push(`WA ❌ ${err.message}`);
+            }
+          }
         }
 
-        try {
-          if (docMedia) {
-            await waService.sendMedia(job.sessionId, digits, {
-              document: docMedia.source,
-              mimetype: (job.media && job.media.mimetype) || docMedia.detectedMime || 'application/pdf',
-              fileName: (job.media && job.media.fileName) || 'document.pdf',
-              caption: rec.text || '',
-            });
-          } else if (imgMedia) {
-            await waService.sendMedia(job.sessionId, digits, {
-              image: imgMedia.source,
-              caption: rec.text || '',
-            });
+        if (useEmail) {
+          if (!emailReady) {
+            anyFailed = true;
+            notes.push('Email: not configured');
+          } else if (!emailAddr || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailAddr)) {
+            notes.push('Email: missing/invalid');
           } else {
-            await waService.sendMessage(job.sessionId, digits, rec.text);
+            try {
+              await emailService.sendEmail(job.sessionId, {
+                to: emailAddr,
+                subject: rec.subject || 'Update from your Trainer',
+                text: rec.text || '',
+                media: job.media || null,
+              });
+              anySent = true;
+              notes.push('Email ✅');
+            } catch (err) {
+              anyFailed = true;
+              notes.push(`Email ❌ ${err.message}`);
+            }
           }
+        }
+
+        if (anySent) {
           rec.status = 'sent';
+          rec.error = anyFailed ? notes.join(' • ') : '';
           job.sent++;
-        } catch (err) {
+        } else if (anyFailed) {
           rec.status = 'failed';
-          rec.error = err.message;
+          rec.error = notes.join(' • ');
           job.failed++;
+        } else {
+          rec.status = 'skipped';
+          rec.error = notes.join(' • ') || 'No valid contact';
+          job.skipped++;
         }
         this._save();
 
