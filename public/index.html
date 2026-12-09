@@ -576,6 +576,7 @@
     <button type="button" class="mod-tab" data-tab="lms" onclick="switchModuleTab('lms')">📚 LMS &amp; Materials</button>
     <button type="button" class="mod-tab" data-tab="attendance" onclick="switchModuleTab('attendance')">✅ Attendance</button>
     <button type="button" class="mod-tab" data-tab="notes" onclick="switchModuleTab('notes')">🗒 Notes &amp; Notices</button>
+    <button type="button" class="mod-tab" data-tab="datasync" onclick="switchModuleTab('datasync')">🗂️ Data Sync</button>
     <button type="button" class="mod-tab" id="masterLmsTopBtn" onclick="openMasterLmsFromTop()" style="margin-left:auto; border-color:#059669; color:#059669;">🌐 Master LMS (All)</button>
   </nav>
 
@@ -1025,7 +1026,18 @@
               <option value="video_url">🎬 Video URL (MP4)</option>
               <option value="doc_url">📄 PDF / Document URL</option>
               <option value="student_cert">🎓 Personalized Student Certificate (PDF)</option>
+              <option value="data_sync_col">📊 Per-Student File from Data Table</option>
             </select>
+          </div>
+          <div id="waCrmAttachDataColRow" style="display:none; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:4px;">
+            <select id="waCrmAttachDataColSel" style="flex:1; min-width:170px; margin:0; font-size:0.8rem; padding:5px 8px;"></select>
+            <select id="waCrmAttachDataKindSel" style="width:auto; margin:0; font-size:0.8rem; padding:5px 8px;">
+              <option value="auto">Auto-Detect File Type</option>
+              <option value="document">PDF / Document</option>
+              <option value="image">Image</option>
+              <option value="video">Video (MP4)</option>
+            </select>
+            <span class="studio-muted" style="font-size:0.74rem; width:100%;">Each student receives their own file from this column (Google Drive share links work automatically!).</span>
           </div>
           <div id="waCrmAttachCertNote" style="display:none; font-size:0.76rem; color:#15803d; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:6px; padding:6px 9px; margin-bottom:4px;">
             🎓 Auto-generates a <strong>personalized PDF Certificate</strong> (Name, Course, Reg #, Date &amp; Signature from LMS Certificate Settings) for each recipient automatically!
@@ -1081,6 +1093,7 @@
             <option value="status">By Registration Status</option>
             <option value="att_present">Attendance: Present</option>
             <option value="att_absent">Attendance: Absent</option>
+            <option value="data_sync_matched">📊 Matched in Data Table</option>
           </select>
           <select id="waCrmSubFilter" onchange="applyWaCrmAudienceFilter()" style="flex:1; min-width:130px; font-size:0.8rem; padding:6px 8px; margin:0; display:none;"></select>
         </div>
@@ -1276,6 +1289,93 @@
         <div class="studio-muted" style="margin-bottom:10px;">Updates, Zoom links, or homework prompts for attendees of this sub-workspace.</div>
         <div id="publicNotesList"></div>
       </div>
+    </div>
+  </div>
+
+  <!-- Student Data Sync Tab (Google Sheets / Drive CSV -> Variables & Per-Student Files) -->
+  <div class="mod-panel" id="panel-datasync">
+    <div class="studio-card" style="margin-bottom:16px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+        <div>
+          <h3 style="margin:0;">🗂️ Student Data Sync (Google Sheets / Drive CSV)</h3>
+          <div class="studio-muted">Sync a student-wise spreadsheet from Google Drive (different notes, scores, lessons, or PDF links per student). Every column automatically becomes a <code>{{variable}}</code> &amp; per-student attachment option in <strong>📣 WhatsApp &amp; Email</strong>.</div>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+          <span class="badge-pill" id="dsSyncStatusBadge">Not synced</span>
+          <button type="button" class="btn btn-outline" style="padding:5px 10px; font-size:0.78rem;" onclick="downloadDataSyncStarterCsv()" title="Downloads a starter CSV pre-filled with your registered students so you can add custom notes/PDF links">📋 Download Starter CSV</button>
+          <button type="button" class="btn btn-ghost" style="padding:5px 10px; font-size:0.78rem; color:#dc2626;" onclick="clearDataSyncTable()">🗑 Clear Table</button>
+        </div>
+      </div>
+
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px;">
+        <input type="text" id="dsSourceUrlInput" placeholder="Paste Google Sheets link (docs.google.com/spreadsheets/d/...) or Google Drive CSV link..." style="flex:1; min-width:260px; margin:0; font-size:0.84rem;">
+        <button type="button" class="btn" id="dsSyncBtn" style="background:#2563eb; padding:7px 14px; font-size:0.82rem;" onclick="syncDataTableFromDrive()">🔄 Sync from Google Drive</button>
+        <label class="btn btn-outline" style="padding:7px 12px; font-size:0.82rem; cursor:pointer; margin:0;">
+          ⬆ Upload CSV
+          <input type="file" id="dsLocalCsvInput" accept=".csv,text/csv" onchange="uploadLocalDataSyncCsv(this)" style="display:none;">
+        </label>
+        <label class="btn" style="background:#0f766e; padding:7px 12px; font-size:0.82rem; cursor:pointer; margin:0;" title="Connect a local folder &amp; all subfolders containing student PDFs, images, videos, or CSVs">
+          📁 Connect Local Folder
+          <input type="file" id="dsLocalFolderInput" webkitdirectory directory multiple onchange="connectLocalDataFolder(this)" style="display:none;">
+        </label>
+      </div>
+      <div class="studio-muted" style="font-size:0.74rem;">
+        💡 <strong>Google Sheets:</strong> Set sharing to <em>Anyone with the link (Viewer)</em>. &nbsp;|&nbsp; <strong>Local Folder:</strong> Connect any folder + subfolders to auto-match student files (named with Phone, Reg #, or Student Name) or resolve filenames listed in your CSV!
+      </div>
+
+      <!-- Connected Local Folder & Subfolder Bar -->
+      <div id="dsLocalFolderBar" style="display:none; margin-top:10px; padding:10px 12px; border-radius:8px; background:#f0fdfa; border:1px solid #99f6e4;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <strong style="font-size:0.82rem; color:#0f766e;" id="dsLocalFolderName">📁 Folder Connected</strong>
+            <span class="badge-pill green" id="dsLocalFolderCount">0 files</span>
+            <label style="font-size:0.78rem; display:inline-flex; align-items:center; gap:5px;">
+              Subfolder:
+              <select id="dsSubfolderSel" onchange="onLocalSubfolderChange()" style="width:auto; min-width:140px; margin:0; padding:3px 8px; font-size:0.78rem;"></select>
+            </label>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+            <button type="button" class="btn" style="background:#16a34a; padding:5px 10px; font-size:0.76rem;" onclick="buildDataTableFromLocalFolder()">⚡ Load Folder Files as Table</button>
+            <button type="button" class="btn btn-ghost" style="padding:4px 8px; font-size:0.74rem; color:#dc2626;" onclick="disconnectLocalDataFolder()">✕ Disconnect</button>
+          </div>
+        </div>
+      </div>
+      <div id="dsErrorMsg" style="display:none; margin-top:8px; color:#dc2626; font-size:0.8rem; background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:7px 10px;"></div>
+    </div>
+
+    <!-- Mapping Controls & Variable Summary -->
+    <div class="studio-card" id="dsMappingCard" style="display:none; margin-bottom:16px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+          <label style="font-size:0.8rem; font-weight:600; display:flex; align-items:center; gap:6px;">
+            Match Sheet Column:
+            <select id="dsMatchColSel" onchange="onDataSyncMappingChange()" style="width:auto; min-width:150px; margin:0; font-size:0.8rem; padding:5px 8px;"></select>
+          </label>
+          <span class="studio-muted">↔</span>
+          <label style="font-size:0.8rem; font-weight:600; display:flex; align-items:center; gap:6px;">
+            Registered Student:
+            <select id="dsMatchRegSel" onchange="onDataSyncMappingChange()" style="width:auto; min-width:160px; margin:0; font-size:0.8rem; padding:5px 8px;">
+              <option value="phone">Phone (last 10 digits)</option>
+              <option value="reg">Registration Number</option>
+              <option value="email">Email Address</option>
+              <option value="auto_file">Auto-Match (Phone / Reg # / Name in filename)</option>
+            </select>
+          </label>
+        </div>
+        <button type="button" class="btn" style="background:#16a34a; padding:6px 14px; font-size:0.8rem;" onclick="openDataSyncInCrm()">📣 Use in WhatsApp &amp; Email Studio</button>
+      </div>
+
+      <div id="dsMatchStatsBar" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px;"></div>
+      <div style="margin-bottom:10px;">
+        <div class="studio-muted" style="font-size:0.74rem; margin-bottom:4px;">Variables automatically available in <strong>📣 WhatsApp &amp; Email</strong>:</div>
+        <div class="wa-chip-bar" id="dsVarsPreview"></div>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+        <input type="text" id="dsTableSearchInput" placeholder="🔍 Search synced rows..." oninput="renderDataSyncTable()" style="max-width:280px; margin:0; font-size:0.8rem; padding:5px 10px;">
+        <span id="dsRowCountNote" class="studio-muted" style="font-size:0.76rem;"></span>
+      </div>
+      <div id="dsPreviewTableWrap" style="overflow-x:auto; max-height:380px; border:1px solid var(--line); border-radius:8px;"></div>
     </div>
   </div>
 </main>
@@ -2784,8 +2884,26 @@ function populateFormFromEvent(ev){
 function viewDashboard() {
   const ev = store.events[store.activeId];
   if (ev && ev.generated && ev.slug) {
-      window.open(`dashboard.html?slug=${ev.slug}`, '_blank');
+      switchModuleTab('registrations');
+  } else {
+      showToast('Generate or link an event first to view its dashboard');
   }
+}
+
+function previewFirestoreEventInApp(slug, title) {
+  resolveWaConfirmModal(true);
+  switchModuleTab('registrations');
+  const frame = document.getElementById('regTabFrame');
+  const empty = document.getElementById('regTabEmpty');
+  const titleEl = document.getElementById('regTabEventTitle');
+  const ext = document.getElementById('regTabExternalLink');
+  if (titleEl) titleEl.textContent = title || slug;
+  if (frame) {
+    frame.src = `dashboard.html?slug=${encodeURIComponent(slug)}&embedded=1&t=${Date.now()}`;
+    frame.style.display = 'block';
+  }
+  if (empty) empty.style.display = 'none';
+  if (ext) { ext.href = `dashboard.html?slug=${encodeURIComponent(slug)}`; ext.style.display = 'inline-flex'; }
 }
 
 function renderEventList(){
@@ -2811,6 +2929,126 @@ function renderEventList(){
   addChip.textContent = '+ New event';
   addChip.onclick = createEvent;
   strip.appendChild(addChip);
+
+  const linkChip = document.createElement('div');
+  linkChip.className = 'event-chip new';
+  linkChip.style.borderColor = '#2563eb';
+  linkChip.style.color = '#2563eb';
+  linkChip.textContent = '🔗 Link Existing Event';
+  linkChip.title = 'Attach an existing Firestore event (and all its registrations) into this sub-workspace';
+  linkChip.onclick = openLinkFirestoreEventModal;
+  strip.appendChild(linkChip);
+}
+
+let _cachedFirestoreEvents = [];
+async function openLinkFirestoreEventModal() {
+  if (!window.db) {
+    showToast('Database not ready yet');
+    return;
+  }
+  const modal = document.getElementById('waConfirmModal');
+  const tEl = document.getElementById('waConfirmModalTitle');
+  const bEl = document.getElementById('waConfirmModalBody');
+  const okBtn = document.getElementById('waConfirmOkBtn');
+  const cancelBtn = document.getElementById('waConfirmCancelBtn');
+  if (!modal || !bEl) return;
+
+  if (tEl) tEl.textContent = '🔗 Link Existing Firestore Event to Sub-Workspace';
+  if (okBtn) { okBtn.textContent = 'Close'; okBtn.style.background = '#475569'; }
+  if (cancelBtn) cancelBtn.style.display = 'none';
+  bEl.innerHTML = '<div class="studio-muted" style="padding:18px; text-align:center;">Loading all events &amp; registration counts from Firebase...</div>';
+  _waConfirmResolver = null;
+  modal.classList.add('open');
+
+  try {
+    const [evSnap, cntSnap] = await Promise.all([
+      window.db.collection('events').get(),
+      window.db.collection('counters').get()
+    ]);
+    const counts = {};
+    cntSnap.forEach(d => { counts[d.id] = (d.data() && d.data().count) || 0; });
+
+    const existingSlugs = new Set(Object.values(store.events || {}).map(e => e && e.slug).filter(Boolean));
+    _cachedFirestoreEvents = [];
+    evSnap.forEach(d => {
+      const data = d.data() || {};
+      _cachedFirestoreEvents.push({
+        slug: d.id,
+        data,
+        count: counts[d.id] || 0,
+        linked: existingSlugs.has(d.id)
+      });
+    });
+    _cachedFirestoreEvents.sort((a, b) => b.count - a.count);
+
+    if (!_cachedFirestoreEvents.length) {
+      bEl.innerHTML = '<div class="studio-muted" style="padding:16px;">No events found in Firebase.</div>';
+      return;
+    }
+
+    bEl.innerHTML = `
+      <div class="studio-muted" style="font-size:0.78rem; margin-bottom:10px;">
+        Click <strong>Link Here</strong> to attach any existing Firebase event (with all its registrations intact) into the current sub-workspace:
+      </div>
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        ${_cachedFirestoreEvents.map((item, idx) => {
+          const title = item.data.formTitle || item.data.name || item.slug;
+          const dashUrl = `dashboard.html?slug=${encodeURIComponent(item.slug)}`;
+          return `
+            <div class="note-item" style="margin:0; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+              <div style="min-width:0; flex:1;">
+                <div style="font-weight:700; font-size:0.86rem;">${escapeHtml(title)}</div>
+                <div class="studio-muted" style="font-size:0.74rem; word-break:break-all;">
+                  <code>${escapeHtml(item.slug)}</code>
+                  <span class="badge-pill ${item.count > 0 ? 'green' : ''}" style="margin-left:6px;">${item.count} entries</span>
+                </div>
+              </div>
+              <div style="display:flex; gap:6px; align-items:center;">
+                <button type="button" class="btn btn-ghost" style="padding:4px 8px; font-size:0.74rem;" onclick="previewFirestoreEventInApp('${escapeHtml(item.slug)}','${escapeHtml(title)}')">📊 View</button>
+                ${item.linked
+                  ? '<span class="badge-pill blue">✅ Linked</span>'
+                  : `<button type="button" class="btn" style="background:#16a34a; padding:4px 10px; font-size:0.76rem;" onclick="linkFirestoreEventByIdx(${idx})">🔗 Link Here</button>`}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+  } catch (err) {
+    bEl.innerHTML = `<div style="color:#dc2626; padding:12px;">Error loading Firebase events: ${escapeHtml(err.message)}</div>`;
+  }
+}
+
+function linkFirestoreEventByIdx(idx) {
+  const item = _cachedFirestoreEvents[idx];
+  if (!item) return;
+  syncFormToActive();
+  const d = item.data || {};
+  const ev = makeEvent(d.name || d.formTitle || item.slug);
+  ev.slug = item.slug;
+  ev.name = d.name || d.formTitle || item.slug;
+  ev.formTitle = d.formTitle || '';
+  ev.date = d.eventDate || d.date || '';
+  ev.eventDate = d.eventDate || d.date || '';
+  ev.venue = d.venue || '';
+  ev.instructions = d.instructions || '';
+  ev.whatsapp = d.whatsapp_group_link || d.whatsappGroupLink || '';
+  ev.whatsappGroupLink = d.whatsapp_group_link || d.whatsappGroupLink || '';
+  ev.coordinatorWA = d.coordinatorWA || '';
+  ev.waTemplate = d.waTemplate || '';
+  ev.header = d.header || ev.header;
+  if (Array.isArray(d.fields) && d.fields.length) ev.fields = d.fields;
+  if (d.regSettings) ev.regSettings = d.regSettings;
+  ev.generated = true;
+
+  store.events[ev.id] = ev;
+  store.order.push(ev.id);
+  store.activeId = ev.id;
+  populateFormFromEvent(ev);
+  renderEventList();
+  saveStore();
+  resolveWaConfirmModal(true);
+  showToast(`Linked "${ev.formTitle || ev.name}" (${item.count} entries) to this sub-workspace!`);
 }
 
 function selectEvent(id){
@@ -3412,7 +3650,8 @@ function defaultSubWsData() {
     publicNotes: [],
     waLogs: [],
     waDnd: {},
-    waBranding: { enabled: false, header: '', footer: '', bannerUrl: '', bannerDataUrl: '' },
+    waBranding: { enabled: false, mediaType: 'image', header: '', footer: '', bannerUrl: '', bannerDataUrl: '', headerPdfUrl: '', headerPdfName: '', singleBubbleOnAttach: false },
+    dataSync: { sourceUrl: '', syncedAt: '', matchSheetCol: '', matchRegField: 'phone', headers: [], rows: [] },
     certConfig: defaultCertConfig(),
     brandConfig: defaultBrandConfig()
   };
@@ -3446,6 +3685,16 @@ function loadSubWsData() {
               singleBubbleOnAttach: !!parsed.waBranding.singleBubbleOnAttach
             }
           : { enabled: false, mediaType: 'image', header: '', footer: '', bannerUrl: '', bannerDataUrl: '', headerPdfUrl: '', headerPdfName: '', singleBubbleOnAttach: false },
+        dataSync: (parsed.dataSync && typeof parsed.dataSync === 'object')
+          ? {
+              sourceUrl: parsed.dataSync.sourceUrl || '',
+              syncedAt: parsed.dataSync.syncedAt || '',
+              matchSheetCol: parsed.dataSync.matchSheetCol || '',
+              matchRegField: parsed.dataSync.matchRegField || 'phone',
+              headers: Array.isArray(parsed.dataSync.headers) ? parsed.dataSync.headers : [],
+              rows: Array.isArray(parsed.dataSync.rows) ? parsed.dataSync.rows : []
+            }
+          : { sourceUrl: '', syncedAt: '', matchSheetCol: '', matchRegField: 'phone', headers: [], rows: [] },
         certConfig: parsed.certConfig ? { ...defaultCertConfig(), ...parsed.certConfig, vars: { ...defaultCertConfig().vars, ...(parsed.certConfig.vars || {}) } } : defaultCertConfig(),
         brandConfig: parsed.brandConfig ? { ...defaultBrandConfig(), ...parsed.brandConfig } : defaultBrandConfig()
       };
@@ -3522,6 +3771,7 @@ function switchModuleTab(tab, keepLmsScope) {
   }
   if (tab === 'attendance') { populateAttSessions(); loadAttendanceAttendees(); }
   if (tab === 'notes') renderSubWsNotes();
+  if (tab === 'datasync') initDataSyncTab();
   renderWorkspaceSelect();
 }
 
@@ -3537,6 +3787,7 @@ function refreshAllModuleTabs() {
   if (activeModuleTab === 'lms') { switchLmsScope(activeLmsScope); }
   if (activeModuleTab === 'attendance') { populateAttSessions(); loadAttendanceAttendees(); }
   if (activeModuleTab === 'notes') renderSubWsNotes();
+  if (activeModuleTab === 'datasync') initDataSyncTab();
 }
 
 /* ── 1. Registrations Tab ── */
@@ -4142,6 +4393,8 @@ function applyWaCrmAudienceFilter() {
       const isPresent = marks[a.id] === 'Present';
       return mode === 'att_present' ? isPresent : !isPresent;
     });
+  } else if (mode === 'data_sync_matched') {
+    list = waCrmAttendees.filter(a => !!getMatchedDataSyncRow(a));
   }
 
   waCrmFilteredIds = list.map(a => a.id);
@@ -4317,13 +4570,21 @@ function renderWaCrmMergeTags() {
       if (k !== 'Registration Number' && k !== 'Timestamp') extraKeys.push(k);
     });
   }
-  const allTags = [...new Set([...baseTags, ...extraKeys])];
-  box.innerHTML = allTags.map(t => `<span class="wa-tag-chip" onclick="insertWaCrmTag('${escapeHtml(t)}')">{{${escapeHtml(t)}}}</span>`).join('');
+  const syncHeaders = (subWsData.dataSync && Array.isArray(subWsData.dataSync.headers)) ? subWsData.dataSync.headers : [];
+  const allBase = [...new Set([...baseTags, ...extraKeys])];
+  const baseHtml = allBase.map(t => `<span class="wa-tag-chip" onclick="insertWaCrmTag('${escapeHtml(t)}')">{{${escapeHtml(t)}}}</span>`).join('');
+  const syncHtml = syncHeaders
+    .filter(h => !allBase.includes(h))
+    .map(h => `<span class="wa-tag-chip" style="background:#f5f3ff; border-color:#c4b5fd; color:#6d28d9;" title="Synced Data Table variable" onclick="insertWaCrmTag('${escapeHtml(h)}')">📊 {{${escapeHtml(h)}}}</span>`)
+    .join('');
+  box.innerHTML = baseHtml + syncHtml;
+  populateWaDataSyncFileColSel();
 }
 
 function renderWaCrmMessage(template, attendee) {
   const ev = store.events[store.activeId] || {};
   const portalLink = ev.slug ? getLivePortalUrl(ev.slug) : '';
+  const syncRow = attendee ? getMatchedDataSyncRow(attendee) : null;
   const map = {
     name: attendee ? attendee.name : 'Student Name',
     reg_number: attendee ? attendee.reg : 'REG-0001',
@@ -4335,8 +4596,10 @@ function renderWaCrmMessage(template, attendee) {
     status: attendee ? attendee.status : 'Confirmed'
   };
   return String(template || '').replace(/\{\{\s*([^}]+?)\s*\}\}/g, (_, key) => {
+    if (syncRow && syncRow[key] !== undefined && String(syncRow[key]).trim() !== '') return String(syncRow[key]);
     if (map[key] !== undefined) return map[key];
     if (attendee && attendee.raw && attendee.raw[key] !== undefined) return String(attendee.raw[key]);
+    if (syncRow && syncRow[key] !== undefined) return String(syncRow[key]);
     return '';
   });
 }
@@ -4553,6 +4816,7 @@ function onWaCrmAttachTypeChange() {
   const urlRow = document.getElementById('waCrmAttachUrlRow');
   const fileRow = document.getElementById('waCrmAttachFileRow');
   const certNote = document.getElementById('waCrmAttachCertNote');
+  const dataColRow = document.getElementById('waCrmAttachDataColRow');
   const fnameInp = document.getElementById('waCrmAttachFileName');
   const urlInp = document.getElementById('waCrmAttachUrl');
   if (urlRow) urlRow.style.display = (type === 'image_url' || type === 'video_url' || type === 'doc_url') ? 'flex' : 'none';
@@ -4564,6 +4828,10 @@ function onWaCrmAttachTypeChange() {
   }
   if (fileRow) fileRow.style.display = (type === 'local_file') ? 'flex' : 'none';
   if (certNote) certNote.style.display = (type === 'student_cert') ? 'block' : 'none';
+  if (dataColRow) {
+    dataColRow.style.display = (type === 'data_sync_col') ? 'flex' : 'none';
+    if (type === 'data_sync_col') populateWaDataSyncFileColSel();
+  }
 }
 
 async function generateStudentCertificatePdfDataUrl(attendee) {
@@ -4881,10 +5149,18 @@ async function startWaCrmCampaign() {
 
   const tpl = (document.getElementById('waCrmMsgInput')?.value || '').trim();
   const subjectTpl = (document.getElementById('waCrmEmailSubject')?.value || 'Update - {{event_name}}').trim();
-  const isCertMode = (document.getElementById('waCrmAttachType')?.value === 'student_cert');
-  const mediaPayload = isCertMode ? {} : buildWaCrmMediaPayload();
-  if (!tpl && !isCertMode && !mediaPayload.imageUrl && !mediaPayload.videoUrl && !mediaPayload.documentUrl) {
+  const attachType = document.getElementById('waCrmAttachType')?.value || 'none';
+  const isCertMode = attachType === 'student_cert';
+  const isDataColMode = attachType === 'data_sync_col';
+  const dataColName = isDataColMode ? (document.getElementById('waCrmAttachDataColSel')?.value || '') : '';
+  const dataColKind = isDataColMode ? (document.getElementById('waCrmAttachDataKindSel')?.value || 'auto') : 'auto';
+  const mediaPayload = (isCertMode || isDataColMode) ? {} : buildWaCrmMediaPayload();
+  if (!tpl && !isCertMode && !isDataColMode && !mediaPayload.imageUrl && !mediaPayload.videoUrl && !mediaPayload.documentUrl) {
     showWaConfirmModal({ title: 'Message Required', bodyHtml: '<p style="margin:0;">Please enter a message or attach an image/video/PDF first.</p>', okText: 'OK', showCancel: false });
+    return;
+  }
+  if (isDataColMode && !dataColName) {
+    showWaConfirmModal({ title: 'Select File Column', bodyHtml: '<p style="margin:0;">Please sync a Data Table in the <strong>🗂️ Data Sync</strong> tab and choose a File URL column first.</p>', okText: 'OK', showCancel: false });
     return;
   }
 
@@ -4916,11 +5192,13 @@ async function startWaCrmCampaign() {
   const sampleSubject = renderWaCrmMessage(subjectTpl, targets[0]);
   const attachLabel = isCertMode
     ? '🎓 Personalized PDF Certificate (auto-generated per student)'
-    : (mediaPayload.videoUrl
-      ? `🎬 Video (${escapeHtml(mediaPayload.fileName || 'video.mp4')})`
-      : (mediaPayload.documentUrl
-        ? `📄 PDF/Document (${escapeHtml(mediaPayload.fileName || 'document.pdf')})`
-        : (mediaPayload.imageUrl ? '🖼️ Image attachment' : 'Text only')));
+    : (isDataColMode
+      ? `📊 Per-Student File from column "${escapeHtml(dataColName)}"`
+      : (mediaPayload.videoUrl
+        ? `🎬 Video (${escapeHtml(mediaPayload.fileName || 'video.mp4')})`
+        : (mediaPayload.documentUrl
+          ? `📄 PDF/Document (${escapeHtml(mediaPayload.fileName || 'document.pdf')})`
+          : (mediaPayload.imageUrl ? '🖼️ Image attachment' : 'Text only'))));
 
   const confirmed = await showWaConfirmModal({
     title: `🚀 Send Campaign (${targets.length})`,
@@ -5004,6 +5282,13 @@ async function startWaCrmCampaign() {
       } catch (certErr) {
         anyFailed = true;
         chNotes.push(`Cert PDF ❌ ${certErr.message}`);
+      }
+    } else if (isDataColMode) {
+      try {
+        perRecipientMedia = await buildPerStudentDataMedia(a, dataColName, dataColKind);
+      } catch (fErr) {
+        anyFailed = true;
+        chNotes.push(`File ❌ ${fErr.message}`);
       }
     }
 
@@ -5198,8 +5483,12 @@ function openWaScheduleModal() {
   const useEmail = channels.includes('email');
   const tpl = (document.getElementById('waCrmMsgInput')?.value || '').trim();
   const subjectTpl = (document.getElementById('waCrmEmailSubject')?.value || 'Update — {{event_name}}').trim();
-  const mediaPayload = buildWaCrmMediaPayload();
-  if (!tpl && !mediaPayload.imageUrl && !mediaPayload.videoUrl && !mediaPayload.documentUrl) {
+  const attachType = document.getElementById('waCrmAttachType')?.value || 'none';
+  const isDataColMode = attachType === 'data_sync_col';
+  const dataColName = isDataColMode ? (document.getElementById('waCrmAttachDataColSel')?.value || '') : '';
+  const dataColKind = isDataColMode ? (document.getElementById('waCrmAttachDataKindSel')?.value || 'auto') : 'auto';
+  const mediaPayload = isDataColMode ? {} : buildWaCrmMediaPayload();
+  if (!tpl && !isDataColMode && !mediaPayload.imageUrl && !mediaPayload.videoUrl && !mediaPayload.documentUrl) {
     showWaConfirmModal({ title: 'Message Required', bodyHtml: '<p style="margin:0;">Please enter a message or attach an image/video/PDF before scheduling.</p>', okText: 'OK', showCancel: false });
     return;
   }
@@ -5261,20 +5550,25 @@ async function confirmWaScheduleCampaign() {
   const channels = getSelectedCrmChannels();
   const tpl = (document.getElementById('waCrmMsgInput')?.value || '').trim();
   const subjectTpl = (document.getElementById('waCrmEmailSubject')?.value || 'Update — {{event_name}}').trim();
-  const mediaPayload = buildWaCrmMediaPayload();
+  const attachType = document.getElementById('waCrmAttachType')?.value || 'none';
+  const isDataColMode = attachType === 'data_sync_col';
+  const dataColName = isDataColMode ? (document.getElementById('waCrmAttachDataColSel')?.value || '') : '';
+  const dataColKind = isDataColMode ? (document.getElementById('waCrmAttachDataKindSel')?.value || 'auto') : 'auto';
+  const mediaPayload = isDataColMode ? {} : buildWaCrmMediaPayload();
   const dndMap = subWsData.waDnd || {};
   const targets = waCrmAttendees.filter(a => waCrmSelectedIds.has(a.id) && !dndMap[a.id]);
   const cc = (document.getElementById('waCrmCountryCode')?.value || '91').trim();
   const minSec = Math.max(1, parseInt(document.getElementById('waCrmDelayMin')?.value, 10) || 3);
   const maxSec = Math.max(minSec, parseInt(document.getElementById('waCrmDelayMax')?.value, 10) || 7);
 
-  const recipients = targets.map(a => ({
+  const recipients = await Promise.all(targets.map(async a => ({
     name: a.name,
     phone: normalizeWaCrmPhone(a.phone, cc),
     email: (a.email || '').trim(),
     subject: renderWaCrmMessage(subjectTpl, a),
-    text: renderWaCrmBody(tpl, a)
-  }));
+    text: renderWaCrmBody(tpl, a),
+    ...(isDataColMode ? { media: await buildPerStudentDataMedia(a, dataColName, dataColKind) } : {})
+  })));
 
   const btn = document.getElementById('waScheduleConfirmBtn');
   if (btn) { btn.disabled = true; btn.textContent = 'Scheduling...'; }
@@ -7760,6 +8054,546 @@ function notifyLmsModuleStudents(modId) {
     filterMode: 'all',
     specificIds,
     toastMsg: `Loaded module alert for "${mod.title}"`
+  });
+}
+
+/* ── 6. Student Data Sync Tab (Google Sheets / Drive CSV -> Variables & Per-Student Files) ── */
+function getDataSyncApiBase() {
+  const custom = (localStorage.getItem('wa_custom_api_url') || '').trim().replace(/\/+$/, '');
+  if (custom) {
+    return custom.replace(/\/api(\/whatsapp)?$/i, '') + '/api/data-sync';
+  }
+  if (window.location && /^https?:$/i.test(window.location.protocol)) {
+    return `${window.location.origin}/api/data-sync`;
+  }
+  return 'http://localhost:4000/api/data-sync';
+}
+
+function getDataSyncState() {
+  if (!subWsData.dataSync || typeof subWsData.dataSync !== 'object') {
+    subWsData.dataSync = { sourceUrl: '', syncedAt: '', matchSheetCol: '', matchRegField: 'phone', headers: [], rows: [] };
+  }
+  return subWsData.dataSync;
+}
+
+function normalizeMatchVal(val, fieldType) {
+  const s = String(val || '').trim();
+  if (!s) return '';
+  if (fieldType === 'phone') {
+    const digits = s.replace(/[^0-9]/g, '');
+    return digits.length >= 10 ? digits.slice(-10) : digits;
+  }
+  return s.toLowerCase().replace(/\s+/g, ' ');
+}
+
+function getAttendeeMatchKey(attendee, fieldType) {
+  if (!attendee) return '';
+  if (fieldType === 'phone') return normalizeMatchVal(attendee.phone, 'phone');
+  if (fieldType === 'email') return normalizeMatchVal(attendee.email, 'email');
+  return normalizeMatchVal(attendee.reg, 'reg');
+}
+
+/* ── Local Folder (+ Subfolders) Connection State ── */
+let localFolderName = '';
+let localFolderFiles = []; // [{ file, relPath, subfolder, fileName, kind }]
+
+function findLocalFolderFile(refStr) {
+  if (!refStr || !localFolderFiles.length) return null;
+  const raw = String(refStr).trim();
+  if (!raw) return null;
+  const cleaned = raw.replace(/^localfile:\/\//i, '').replace(/\\/g, '/').toLowerCase();
+  return (
+    localFolderFiles.find(f => f.relPath.toLowerCase() === cleaned) ||
+    localFolderFiles.find(f => f.fileName.toLowerCase() === cleaned) ||
+    localFolderFiles.find(f => f.relPath.toLowerCase().endsWith('/' + cleaned)) ||
+    null
+  );
+}
+
+function readLocalFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    if (file.size > 16 * 1024 * 1024) {
+      reject(new Error(`"${file.name}" exceeds 16 MB limit`));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error(`Could not read "${file.name}"`));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function connectLocalDataFolder(inp) {
+  const files = Array.from((inp && inp.files) || []);
+  if (!files.length) return;
+  const firstRel = (files[0].webkitRelativePath || files[0].name).replace(/\\/g, '/');
+  localFolderName = firstRel.includes('/') ? firstRel.split('/')[0] : 'Local Folder';
+
+  localFolderFiles = files
+    .filter(f => !f.name.startsWith('.') && f.name !== 'Thumbs.db' && f.name !== 'desktop.ini')
+    .map(f => {
+      const rel = (f.webkitRelativePath || f.name).replace(/\\/g, '/');
+      const parts = rel.split('/');
+      const subParts = parts.length > 2 ? parts.slice(1, -1) : [];
+      const subfolder = subParts.length ? subParts.join('/') : '(Root)';
+      const mime = f.type || '';
+      const ext = (f.name.split('.').pop() || '').toLowerCase();
+      let kind = 'document';
+      if (mime.startsWith('image/') || /^(png|jpe?g|gif|webp)$/.test(ext)) kind = 'image';
+      else if (mime.startsWith('video/') || /^(mp4|mov|m4v|webm)$/.test(ext)) kind = 'video';
+      else if (ext === 'csv') kind = 'csv';
+      return { file: f, relPath: rel, subfolder, fileName: f.name, kind };
+    });
+
+  const bar = document.getElementById('dsLocalFolderBar');
+  const nameEl = document.getElementById('dsLocalFolderName');
+  const cntEl = document.getElementById('dsLocalFolderCount');
+  const subSel = document.getElementById('dsSubfolderSel');
+  if (bar) bar.style.display = 'block';
+  if (nameEl) nameEl.textContent = `📁 ${localFolderName}`;
+  if (cntEl) cntEl.textContent = `${localFolderFiles.length} file${localFolderFiles.length === 1 ? '' : 's'}`;
+
+  if (subSel) {
+    const subs = [...new Set(localFolderFiles.map(f => f.subfolder))].sort();
+    subSel.innerHTML = `<option value="__ALL__">All Subfolders (${localFolderFiles.length})</option>` +
+      subs.map(s => {
+        const c = localFolderFiles.filter(f => f.subfolder === s).length;
+        return `<option value="${escapeHtml(s)}">${escapeHtml(s)} (${c})</option>`;
+      }).join('');
+  }
+
+  if (!waCrmAttendees.length) await loadWaCrmAttendees();
+  const ds = getDataSyncState();
+  // Auto-load folder files into Data Table if no table is synced yet (or previously loaded from a local folder)
+  if (!ds.rows.length || (ds.sourceUrl && ds.sourceUrl.startsWith('📁 '))) {
+    buildDataTableFromLocalFolder();
+  } else {
+    showToast(`Connected "${localFolderName}" (${localFolderFiles.length} files). CSV filenames will resolve automatically, or click "⚡ Load Folder Files as Table".`);
+  }
+  inp.value = '';
+}
+
+function onLocalSubfolderChange() {
+  const ds = getDataSyncState();
+  if (ds.sourceUrl && ds.sourceUrl.startsWith('📁 ')) {
+    buildDataTableFromLocalFolder();
+  }
+}
+
+function buildDataTableFromLocalFolder() {
+  if (!localFolderFiles.length) {
+    showToast('Connect a local folder first');
+    return;
+  }
+  const subFilter = document.getElementById('dsSubfolderSel')?.value || '__ALL__';
+  const filtered = localFolderFiles.filter(f =>
+    f.kind !== 'csv' && (subFilter === '__ALL__' || f.subfolder === subFilter)
+  );
+  if (!filtered.length) {
+    showToast('No PDF/Image/Video/Doc files found in the selected subfolder.');
+    return;
+  }
+  const headers = ['File Name', 'Subfolder', 'File Type', 'Local File'];
+  const rows = filtered.map(f => ({
+    'File Name': f.fileName,
+    'Subfolder': f.subfolder,
+    'File Type': f.kind.toUpperCase(),
+    'Local File': `localfile://${f.relPath}`
+  }));
+
+  subWsData.dataSync = {
+    sourceUrl: `📁 ${localFolderName}${subFilter !== '__ALL__' ? ' / ' + subFilter : ''}`,
+    syncedAt: new Date().toISOString(),
+    matchSheetCol: 'File Name',
+    matchRegField: 'auto_file',
+    headers,
+    rows
+  };
+  const urlInp = document.getElementById('dsSourceUrlInput');
+  if (urlInp) urlInp.value = subWsData.dataSync.sourceUrl;
+  saveSubWsData();
+  renderDataSyncUI();
+  renderWaCrmMergeTags();
+  showToast(`Loaded ${rows.length} files from ${subWsData.dataSync.sourceUrl}!`);
+}
+
+function disconnectLocalDataFolder() {
+  localFolderName = '';
+  localFolderFiles = [];
+  const bar = document.getElementById('dsLocalFolderBar');
+  if (bar) bar.style.display = 'none';
+  showToast('Local folder disconnected');
+}
+
+function rowMatchesAttendee(row, attendee, ds) {
+  if (!row || !attendee || !ds || !ds.matchSheetCol) return false;
+  const fieldType = ds.matchRegField || 'phone';
+  const cellVal = String(row[ds.matchSheetCol] || '').trim();
+  if (!cellVal) return false;
+
+  if (fieldType === 'auto_file') {
+    const haystack = `${cellVal} ${row['Subfolder'] || ''}`.toLowerCase();
+    const hayCompact = haystack.replace(/[^a-z0-9]/g, '');
+    const ph = normalizeMatchVal(attendee.phone, 'phone');
+    if (ph && ph.length >= 10 && hayCompact.includes(ph)) return true;
+    const regCompact = String(attendee.reg || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (regCompact && regCompact.length >= 4 && hayCompact.includes(regCompact)) return true;
+    const em = String(attendee.email || '').trim().toLowerCase();
+    if (em && haystack.includes(em)) return true;
+    const nameParts = String(attendee.name || '').trim().toLowerCase().split(/\s+/).filter(p => p.length >= 4);
+    if (nameParts.length && nameParts.every(p => haystack.includes(p))) return true;
+    if (nameParts.length && nameParts[0].length >= 4 && new RegExp(`(^|[^a-z])${nameParts[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z]|$)`, 'i').test(haystack)) return true;
+    return false;
+  }
+
+  const targetKey = getAttendeeMatchKey(attendee, fieldType);
+  if (!targetKey) return false;
+  return normalizeMatchVal(cellVal, fieldType) === targetKey;
+}
+
+function getMatchedDataSyncRow(attendee) {
+  const ds = getDataSyncState();
+  if (!ds.rows || !ds.rows.length || !ds.matchSheetCol || !attendee) return null;
+  return ds.rows.find(r => rowMatchesAttendee(r, attendee, ds)) || null;
+}
+
+function populateWaDataSyncFileColSel() {
+  const sel = document.getElementById('waCrmAttachDataColSel');
+  if (!sel) return;
+  const ds = getDataSyncState();
+  const headers = ds.headers || [];
+  if (!headers.length) {
+    sel.innerHTML = '<option value="">(Sync a Data Table in 🗂️ Data Sync first)</option>';
+    return;
+  }
+  const prev = sel.value;
+  sel.innerHTML = headers.map(h => `<option value="${escapeHtml(h)}">${escapeHtml(h)}</option>`).join('');
+  if (prev && headers.includes(prev)) {
+    sel.value = prev;
+  } else {
+    const autoCol = headers.find(h => /(local file|pdf|file|link|url|video|image|lesson|attach|doc)/i.test(h)) || headers[0];
+    sel.value = autoCol;
+  }
+}
+
+async function buildPerStudentDataMedia(attendee, colName, kind) {
+  const row = getMatchedDataSyncRow(attendee);
+  const rawVal = row && colName ? String(row[colName] || '').trim() : '';
+  const branding = getWaBranding();
+  const bannerImageUrl = getActiveWaBannerUrl();
+  if (!rawVal) {
+    return bannerImageUrl ? { bannerImageUrl } : {};
+  }
+
+  let extra = {};
+  const localEntry = findLocalFolderFile(rawVal);
+  if (localEntry) {
+    const dataUrl = await readLocalFileAsDataUrl(localEntry.file);
+    let effKind = (kind && kind !== 'auto') ? kind : localEntry.kind;
+    if (effKind === 'image') {
+      extra = { imageUrl: dataUrl, fileName: localEntry.fileName, mimetype: localEntry.file.type || 'image/jpeg' };
+    } else if (effKind === 'video') {
+      extra = { videoUrl: dataUrl, fileName: localEntry.fileName, mimetype: localEntry.file.type || 'video/mp4' };
+    } else {
+      extra = { documentUrl: dataUrl, fileName: localEntry.fileName, mimetype: localEntry.file.type || 'application/pdf' };
+    }
+  } else if (/^https?:\/\//i.test(rawVal)) {
+    let effKind = kind || 'auto';
+    if (effKind === 'auto') {
+      if (/\.(png|jpe?g|gif|webp)(\?|$)/i.test(rawVal)) effKind = 'image';
+      else if (/\.(mp4|mov|m4v|webm)(\?|$)/i.test(rawVal)) effKind = 'video';
+      else effKind = 'document';
+    }
+    const safeName = String((attendee && attendee.name) || 'Student').replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 35);
+    if (effKind === 'image') {
+      extra = { imageUrl: rawVal, fileName: `${safeName}.jpg` };
+    } else if (effKind === 'video') {
+      extra = { videoUrl: rawVal, fileName: `${safeName}.mp4`, mimetype: 'video/mp4' };
+    } else {
+      const urlTail = rawVal.split('/').pop().split('?')[0];
+      const fileName = /\.(pdf|docx?|pptx?|xlsx?|csv|zip)$/i.test(urlTail) ? urlTail : `${safeName}_material.pdf`;
+      extra = { documentUrl: rawVal, fileName, mimetype: 'application/pdf' };
+    }
+  } else if (rawVal.startsWith('localfile://')) {
+    throw new Error(`Reconnect local folder in 🗂️ Data Sync to send "${rawVal.split('/').pop()}"`);
+  }
+
+  if (bannerImageUrl && (!Object.keys(extra).length || !branding.singleBubbleOnAttach)) {
+    return { bannerImageUrl, ...extra };
+  }
+  return extra;
+}
+
+async function initDataSyncTab() {
+  const ds = getDataSyncState();
+  const urlInp = document.getElementById('dsSourceUrlInput');
+  if (urlInp) urlInp.value = ds.sourceUrl || '';
+  if (!waCrmAttendees.length) {
+    await loadWaCrmAttendees();
+  }
+  renderDataSyncUI();
+}
+
+function parseLocalCsvForDataSync(text) {
+  const clean = String(text || '').replace(/^\uFEFF/, '');
+  const rows = [];
+  let row = [], val = '', inQuotes = false;
+  for (let i = 0; i < clean.length; i++) {
+    const ch = clean[i], next = clean[i + 1];
+    if (inQuotes) {
+      if (ch === '"' && next === '"') { val += '"'; i++; }
+      else if (ch === '"') inQuotes = false;
+      else val += ch;
+    } else {
+      if (ch === '"') inQuotes = true;
+      else if (ch === ',') { row.push(val.trim()); val = ''; }
+      else if (ch === '\r' && next === '\n') { row.push(val.trim()); rows.push(row); row = []; val = ''; i++; }
+      else if (ch === '\n' || ch === '\r') { row.push(val.trim()); rows.push(row); row = []; val = ''; }
+      else val += ch;
+    }
+  }
+  if (val.length || row.length) { row.push(val.trim()); rows.push(row); }
+  return rows.filter(r => r.some(c => c !== ''));
+}
+
+function autoPickDataSyncMapping(headers) {
+  const phoneCol = headers.find(h => /\b(phone|mobile|whatsapp|contact)\b/i.test(h)) || headers.find(h => /(phone|mobile|whatsapp)/i.test(h));
+  if (phoneCol) return { matchSheetCol: phoneCol, matchRegField: 'phone' };
+  const regCol = headers.find(h => /(reg|registration)/i.test(h));
+  if (regCol) return { matchSheetCol: regCol, matchRegField: 'reg' };
+  const emailCol = headers.find(h => /(email|e-mail)/i.test(h));
+  if (emailCol) return { matchSheetCol: emailCol, matchRegField: 'email' };
+  return { matchSheetCol: headers[0] || '', matchRegField: 'phone' };
+}
+
+async function syncDataTableFromDrive() {
+  const url = (document.getElementById('dsSourceUrlInput')?.value || '').trim();
+  const errEl = document.getElementById('dsErrorMsg');
+  const btn = document.getElementById('dsSyncBtn');
+  if (errEl) { errEl.style.display = 'none'; errEl.textContent = ''; }
+  if (!url) {
+    if (errEl) { errEl.style.display = 'block'; errEl.textContent = 'Please paste a Google Sheets or Google Drive CSV URL first.'; }
+    return;
+  }
+  if (btn) { btn.disabled = true; btn.textContent = 'Syncing...'; }
+  try {
+    const res = await fetch(`${getDataSyncApiBase()}/fetch-csv`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url })
+    });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || 'Sync failed');
+    const ds = getDataSyncState();
+    const auto = autoPickDataSyncMapping(data.headers);
+    subWsData.dataSync = {
+      sourceUrl: url,
+      syncedAt: data.syncedAt || new Date().toISOString(),
+      matchSheetCol: (ds.matchSheetCol && data.headers.includes(ds.matchSheetCol)) ? ds.matchSheetCol : auto.matchSheetCol,
+      matchRegField: ds.matchRegField || auto.matchRegField,
+      headers: data.headers,
+      rows: data.rows.slice(0, 500)
+    };
+    saveSubWsData();
+    await loadWaCrmAttendees();
+    renderDataSyncUI();
+    renderWaCrmMergeTags();
+    showToast(`Synced ${subWsData.dataSync.rows.length} rows (${data.headers.length} columns)!`);
+  } catch (err) {
+    if (errEl) { errEl.style.display = 'block'; errEl.textContent = err.message; }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '🔄 Sync from Google Drive'; }
+  }
+}
+
+function uploadLocalDataSyncCsv(inp) {
+  const file = inp && inp.files && inp.files[0];
+  if (!file) return;
+  const errEl = document.getElementById('dsErrorMsg');
+  if (errEl) errEl.style.display = 'none';
+  const reader = new FileReader();
+  reader.onload = async () => {
+    const parsed = parseLocalCsvForDataSync(reader.result);
+    if (parsed.length < 2) {
+      if (errEl) { errEl.style.display = 'block'; errEl.textContent = 'CSV must contain a header row and at least 1 data row.'; }
+      inp.value = '';
+      return;
+    }
+    const headers = parsed[0].map((h, i) => (h && h.trim()) || `Column_${i + 1}`);
+    const rows = parsed.slice(1).map(r => {
+      const obj = {};
+      headers.forEach((h, idx) => { obj[h] = r[idx] !== undefined ? r[idx] : ''; });
+      return obj;
+    }).filter(obj => Object.values(obj).some(v => v !== ''));
+
+    const auto = autoPickDataSyncMapping(headers);
+    subWsData.dataSync = {
+      sourceUrl: file.name,
+      syncedAt: new Date().toISOString(),
+      matchSheetCol: auto.matchSheetCol,
+      matchRegField: auto.matchRegField,
+      headers,
+      rows: rows.slice(0, 500)
+    };
+    saveSubWsData();
+    await loadWaCrmAttendees();
+    renderDataSyncUI();
+    renderWaCrmMergeTags();
+    showToast(`Uploaded ${rows.length} rows from "${file.name}"!`);
+    inp.value = '';
+  };
+  reader.readAsText(file);
+}
+
+async function downloadDataSyncStarterCsv() {
+  if (!waCrmAttendees.length) await loadWaCrmAttendees();
+  const escCsv = v => `"${String(v || '').replace(/"/g, '""')}"`;
+  const headers = ['Mobile Number', 'Registration Number', 'Student Name', 'Personal Lesson', 'Trainer Feedback', 'Personal PDF Link'];
+  const lines = [headers.map(escCsv).join(',')];
+  if (waCrmAttendees.length) {
+    waCrmAttendees.forEach(a => {
+      lines.push([a.phone || '', a.reg || '', a.name || '', '', '', ''].map(escCsv).join(','));
+    });
+  } else {
+    lines.push(['9819984437', 'REG 0001 2026', 'Sample Student', 'Lesson 2 - Prompting', 'Great progress!', 'https://drive.google.com/file/d/YOUR_FILE_ID/view'].map(escCsv).join(','));
+  }
+  const blob = new Blob(['\uFEFF' + lines.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'student_personal_data_starter.csv';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+async function clearDataSyncTable() {
+  const ok = await showWaConfirmModal({
+    title: '🗑 Clear Synced Data Table',
+    bodyHtml: '<p style="margin:0; font-size:0.86rem;">Remove the synced student data table from this sub-workspace?</p>',
+    okText: 'Clear Table',
+    okColor: '#dc2626'
+  });
+  if (!ok) return;
+  subWsData.dataSync = { sourceUrl: '', syncedAt: '', matchSheetCol: '', matchRegField: 'phone', headers: [], rows: [] };
+  const urlInp = document.getElementById('dsSourceUrlInput');
+  if (urlInp) urlInp.value = '';
+  saveSubWsData();
+  renderDataSyncUI();
+  renderWaCrmMergeTags();
+}
+
+function onDataSyncMappingChange() {
+  const ds = getDataSyncState();
+  ds.matchSheetCol = document.getElementById('dsMatchColSel')?.value || '';
+  ds.matchRegField = document.getElementById('dsMatchRegSel')?.value || 'phone';
+  saveSubWsData();
+  renderDataSyncUI();
+}
+
+function renderDataSyncUI() {
+  const ds = getDataSyncState();
+  const badge = document.getElementById('dsSyncStatusBadge');
+  const card = document.getElementById('dsMappingCard');
+  if (!ds.headers || !ds.headers.length || !ds.rows || !ds.rows.length) {
+    if (badge) { badge.className = 'badge-pill'; badge.textContent = 'Not synced'; }
+    if (card) card.style.display = 'none';
+    return;
+  }
+  if (badge) {
+    badge.className = 'badge-pill green';
+    badge.textContent = `Synced ${ds.rows.length} rows (${ds.syncedAt ? new Date(ds.syncedAt).toLocaleTimeString() : 'ready'})`;
+  }
+  if (card) card.style.display = 'block';
+
+  const colSel = document.getElementById('dsMatchColSel');
+  const regSel = document.getElementById('dsMatchRegSel');
+  if (colSel) {
+    colSel.innerHTML = ds.headers.map(h => `<option value="${escapeHtml(h)}">${escapeHtml(h)}</option>`).join('');
+    if (ds.matchSheetCol && ds.headers.includes(ds.matchSheetCol)) colSel.value = ds.matchSheetCol;
+  }
+  if (regSel) regSel.value = ds.matchRegField || 'phone';
+
+  const varsBox = document.getElementById('dsVarsPreview');
+  if (varsBox) {
+    varsBox.innerHTML = ds.headers.map(h =>
+      `<span class="wa-tag-chip" style="background:#f5f3ff; border-color:#c4b5fd; color:#6d28d9;">📊 {{${escapeHtml(h)}}}</span>`
+    ).join('');
+  }
+  renderDataSyncTable();
+}
+
+function renderDataSyncTable() {
+  const ds = getDataSyncState();
+  const wrap = document.getElementById('dsPreviewTableWrap');
+  const stats = document.getElementById('dsMatchStatsBar');
+  const note = document.getElementById('dsRowCountNote');
+  if (!wrap || !ds.rows.length) return;
+
+  const regField = ds.matchRegField || 'phone';
+  const regLookup = new Map();
+  waCrmAttendees.forEach(a => {
+    const k = getAttendeeMatchKey(a, regField);
+    if (k && !regLookup.has(k)) regLookup.set(k, a);
+  });
+
+  let matchedCount = 0;
+  const enriched = ds.rows.map(r => {
+    let stu = null;
+    if (regField === 'auto_file') {
+      stu = waCrmAttendees.find(a => rowMatchesAttendee(r, a, ds)) || null;
+    } else {
+      const k = normalizeMatchVal(r[ds.matchSheetCol], regField);
+      stu = k ? (regLookup.get(k) || null) : null;
+    }
+    if (stu) matchedCount++;
+    return { row: r, student: stu };
+  });
+
+  if (stats) {
+    const unmatched = ds.rows.length - matchedCount;
+    stats.innerHTML = `
+      <span class="badge-pill green">✅ Matched Students: ${matchedCount}</span>
+      <span class="badge-pill ${unmatched ? 'amber' : ''}">⚠️ Unmatched Rows: ${unmatched}</span>
+      <span class="badge-pill blue">📋 Variables Ready: ${ds.headers.length}</span>
+    `;
+  }
+
+  const q = (document.getElementById('dsTableSearchInput')?.value || '').trim().toLowerCase();
+  const visible = q ? enriched.filter(({ row, student }) =>
+    (student && student.name.toLowerCase().includes(q)) ||
+    ds.headers.some(h => String(row[h] || '').toLowerCase().includes(q))
+  ) : enriched;
+
+  if (note) note.textContent = `Showing ${Math.min(100, visible.length)} of ${visible.length} rows`;
+
+  const ths = `<th>Link Status</th>` + ds.headers.map(h => `<th>${escapeHtml(h)}</th>`).join('');
+  const trs = visible.slice(0, 100).map(({ row, student }) => {
+    const linkCell = student
+      ? `<td><span class="badge-pill green">✅ ${escapeHtml(student.name)}</span></td>`
+      : `<td><span class="badge-pill amber">⚠️ Not registered</span></td>`;
+    const cells = ds.headers.map(h => `<td style="max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(row[h] || '')}">${escapeHtml(row[h] || '')}</td>`).join('');
+    return `<tr>${linkCell}${cells}</tr>`;
+  }).join('');
+
+  wrap.innerHTML = `<table class="att-table" style="margin-top:0;"><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table>`;
+}
+
+function openDataSyncInCrm() {
+  const ds = getDataSyncState();
+  const hasFileCol = (ds.headers || []).some(h => /(local file|pdf|file|link|url|video|image|attach|doc)/i.test(h));
+  launchCrmCampaign({
+    filterMode: 'data_sync_matched',
+    toastMsg: 'Filtered to matched students — your 📊 Data Table variables & files are ready!'
+  }).then(() => {
+    if (hasFileCol && ds.sourceUrl && ds.sourceUrl.startsWith('📁 ')) {
+      const sel = document.getElementById('waCrmAttachType');
+      if (sel) {
+        sel.value = 'data_sync_col';
+        onWaCrmAttachTypeChange();
+      }
+    }
   });
 }
 

@@ -346,7 +346,7 @@
         <button class="btn btn-outline" style="color:var(--danger); border-color:var(--danger); display:none;" id="bulkDeleteBtn" onclick="deleteSelected()">
             🗑 Delete Selected
         </button>
-        <a href="index.html" class="btn btn-outline">← Back to Form Builder</a>
+        <a href="index.html" class="btn btn-outline" id="backToBuilderBtn">← Back to Form Builder</a>
         <button class="btn btn-outline" onclick="downloadCsvTemplate()" id="csvTemplateBtn" title="Download CSV template with this form's exact fields">📋 CSV Template</button>
         <button class="btn" style="background:#2563eb;" onclick="openCsvImportModal()" id="csvImportBtn" title="Bulk upload registrations from CSV">⬆ Bulk Upload CSV</button>
         <button class="btn" onclick="exportCSV()" id="exportBtn" disabled>⬇ Export CSV (All)</button>
@@ -562,6 +562,11 @@
     let colOrder = [];
     let colVisible = {};
     let activeFilters = {};
+
+    if (window.self !== window.top) {
+        const backBtn = document.getElementById('backToBuilderBtn');
+        if (backBtn) backBtn.style.display = 'none';
+    }
 
     if (!slug) {
         document.getElementById('tableContainer').innerHTML = 'No event specified.';

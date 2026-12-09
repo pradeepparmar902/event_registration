@@ -89,9 +89,11 @@ function buildAttachmentFromMedia(media) {
       contentType: mime,
     });
   } else if (/^https?:\/\//i.test(src)) {
+    const driveM = src.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i) || src.match(/drive\.google\.com\/open\?id=([a-zA-Z0-9_-]+)/i);
+    const finalUrl = driveM ? `https://drive.google.com/uc?export=download&id=${driveM[1]}` : src;
     list.push({
       filename: (media.fileName && String(media.fileName).trim()) || (vidUrl ? 'video.mp4' : (docUrl ? 'document.pdf' : 'image.jpg')),
-      path: src,
+      path: finalUrl,
     });
   }
   return list;

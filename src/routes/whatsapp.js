@@ -4,6 +4,14 @@ const waScheduler = require('../services/whatsappScheduler');
 
 const router = express.Router();
 
+function normalizeDriveDownloadUrl(url) {
+  const m =
+    url.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i) ||
+    url.match(/drive\.google\.com\/open\?id=([a-zA-Z0-9_-]+)/i);
+  if (m) return `https://drive.google.com/uc?export=download&id=${m[1]}`;
+  return url;
+}
+
 function resolveMediaSource(src) {
   if (!src || typeof src !== 'string') return null;
   const trimmed = src.trim();
@@ -15,7 +23,7 @@ function resolveMediaSource(src) {
     };
   }
   if (/^https?:\/\//i.test(trimmed)) {
-    return { source: { url: trimmed }, detectedMime: null };
+    return { source: { url: normalizeDriveDownloadUrl(trimmed) }, detectedMime: null };
   }
   return null;
 }

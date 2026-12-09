@@ -21,7 +21,9 @@ function resolveMediaSource(src) {
     };
   }
   if (/^https?:\/\//i.test(trimmed)) {
-    return { source: { url: trimmed }, detectedMime: null };
+    const driveM = trimmed.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i) || trimmed.match(/drive\.google\.com\/open\?id=([a-zA-Z0-9_-]+)/i);
+    const finalUrl = driveM ? `https://drive.google.com/uc?export=download&id=${driveM[1]}` : trimmed;
+    return { source: { url: finalUrl }, detectedMime: null };
   }
   return null;
 }
@@ -127,6 +129,7 @@ class WhatsAppScheduler {
         email: String(r.email || ''),
         subject: String(r.subject || ''),
         text: String(r.text || ''),
+        media: r.media || null,
         status: 'pending',
         error: '',
       })),
@@ -211,15 +214,15 @@ class WhatsAppScheduler {
         return;
       }
 
-      const bannerMedia = job.media ? resolveMediaSource(job.media.bannerImageUrl) : null;
-      const vidMedia = job.media ? resolveMediaSource(job.media.videoUrl) : null;
-      const docMedia = job.media ? resolveMediaSource(job.media.documentUrl) : null;
-      const imgMedia = job.media ? resolveMediaSource(job.media.imageUrl) : null;
-      const hasExtraAttachment = !!(vidMedia || docMedia || imgMedia);
-
       for (let i = 0; i < job.recipients.length; i++) {
         if (job.status === 'cancelled') break;
         const rec = job.recipients[i];
+        const effMedia = rec.media || job.media || null;
+        const bannerMedia = effMedia ? resolveMediaSource(effMedia.bannerImageUrl) : null;
+        const vidMedia = effMedia ? resolveMediaSource(effMedia.videoUrl) : null;
+        const docMedia = effMedia ? resolveMediaSource(effMedia.documentUrl) : null;
+        const imgMedia = effMedia ? resolveMediaSource(effMedia.imageUrl) : null;
+        const hasExtraAttachment = !!(vidMedia || docMedia || imgMedia);
         const digits = String(rec.phone || '').replace(/[^0-9]/g, '');
         const emailAddr = String(rec.email || '').trim();
         const notes = [];
@@ -243,14 +246,14 @@ class WhatsAppScheduler {
                   if (vidMedia) {
                     await waService.sendMedia(job.sessionId, digits, {
                       video: vidMedia.source,
-                      mimetype: (job.media && job.media.mimetype) || vidMedia.detectedMime || 'video/mp4',
+                      mimetype: (effMedia && effMedia.mimetype) || vidMedia.detectedMime || 'video/mp4',
                       caption: '',
                     });
                   } else if (docMedia) {
                     await waService.sendMedia(job.sessionId, digits, {
                       document: docMedia.source,
-                      mimetype: (job.media && job.media.mimetype) || docMedia.detectedMime || 'application/pdf',
-                      fileName: (job.media && job.media.fileName) || 'document.pdf',
+                      mimetype: (effMedia && effMedia.mimetype) || docMedia.detectedMime || 'application/pdf',
+                      fileName: (effMedia && effMedia.fileName) || 'document.pdf',
                       caption: '',
                     });
                   } else if (imgMedia) {
@@ -263,14 +266,14 @@ class WhatsAppScheduler {
               } else if (vidMedia) {
                 await waService.sendMedia(job.sessionId, digits, {
                   video: vidMedia.source,
-                  mimetype: (job.media && job.media.mimetype) || vidMedia.detectedMime || 'video/mp4',
+                  mimetype: (effMedia && effMedia.mimetype) || vidMedia.detectedMime || 'video/mp4',
                   caption: rec.text || '',
                 });
               } else if (docMedia) {
                 await waService.sendMedia(job.sessionId, digits, {
                   document: docMedia.source,
-                  mimetype: (job.media && job.media.mimetype) || docMedia.detectedMime || 'application/pdf',
-                  fileName: (job.media && job.media.fileName) || 'document.pdf',
+                  mimetype: (effMedia && effMedia.mimetype) || docMedia.detectedMime || 'application/pdf',
+                  fileName: (effMedia && effMedia.fileName) || 'document.pdf',
                   caption: rec.text || '',
                 });
               } else if (imgMedia) {
@@ -302,7 +305,7 @@ class WhatsAppScheduler {
                 to: emailAddr,
                 subject: rec.subject || 'Update from your Trainer',
                 text: rec.text || '',
-                media: job.media || null,
+                media: effMedia,
               });
               anySent = true;
               notes.push('Email ✅');
